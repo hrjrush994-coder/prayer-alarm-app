@@ -90,7 +90,7 @@ struct AlarmLiveActivity: Widget {
     }
   }
 
-  /// أزرار الإيقاف/الغفوة: في حالة الرنين (alerting) الاثنان معًا،
+  /// أزرار الإيقاف/الغفوة: في حالة الرنين (alert) الاثنان معًا،
   /// وفي حالتي الغفوة (countdown) والإيقاف المؤقت (paused) زر
   /// "إيقاف" فقط لإلغاء باقي منبهات نفس الصلاة في نفس اليوم.
   @ViewBuilder
@@ -98,7 +98,7 @@ struct AlarmLiveActivity: Widget {
     _ context: ActivityViewContext<AlarmAttributes<AlarmKitMetadata>>
   ) -> some View {
     switch context.state.mode {
-    case .alerting:
+    case .alert:
       HStack(spacing: 12) {
         stopButton(context)
         snoozeButton(context)

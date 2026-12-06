@@ -12,6 +12,10 @@ import Foundation
 /// "flutter.")، ويلغي من AlarmKit كل منبهات تلك الصلاة في ذلك
 /// اليوم التي لم يحن وقتها بعد، ثم يحدّث السجل.
 /// أي خطأ هنا لا يمنع إيقاف المنبه نفسه — الإلغاء تنظيف إضافي.
+///
+/// AppIntents متاحة من iOS 16 فقط، بينما هدف Runner هو iOS 15،
+/// لذا هذا النوع معلَّم بتوافره.
+@available(iOS 16.0, *)
 struct StopPrayerAlarmsIntent: LiveActivityIntent {
   static var title: LocalizedStringResource = "Stop prayer alarms"
   static var openAppWhenRun: Bool = false

@@ -43,6 +43,10 @@
 	</array>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
+	<key>NSAlarmKitUsageDescription</key>
+	<string>يستخدم التطبيق منبهات النظام لتنبيهك قبل كل صلاة، حتى لو كان الهاتف على الوضع الصامت أو في وضع التركيز.</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 </dict>

@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../models/prayer.dart';
+import '../services/alarm_engine.dart';
 import '../services/notification_service.dart';
 import '../services/prayer_times_service.dart';
 import '../services/settings_service.dart';
+import '../widgets/permission_warning_banner.dart';
 import 'settings_screen.dart';
 
 const _green = Color(0xFF0B6B4F);
@@ -44,10 +46,12 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen>
+    with WidgetsBindingObserver {
   final _timesService = PrayerTimesService();
   final _settings = SettingsService();
   final _notifications = NotificationService();
+  late final AlarmEngine _engine;
 
   PrayerDay? _today;
   PrayerDay? _tomorrow;
@@ -57,19 +61,201 @@ class _HomeScreenState extends State<HomeScreen> {
   DateTime _now = DateTime.now();
   Timer? _timer;
 
+  /// حالة إذن المنبهات (null = لم تُفحص بعد).
+  EnginePermissionStatus? _permissionStatus;
+
+  /// هل يدعم الجهاز منبهات النظام (iOS 26+)؟ null = لم يُفحص بعد.
+  bool? _alarmKitAvailable;
+
   @override
   void initState() {
     super.initState();
+    _engine = AlarmEngine(notifications: _notifications);
+    WidgetsBinding.instance.addObserver(this);
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) setState(() => _now = DateTime.now());
     });
-    _load();
+    // بعد تحميل المواقيت: إن لم يُطلب إذن المنبهات من قبل،
+    // نشرح للمستخدم ونطلبه — بدونه لن يرنّ أي منبه.
+    _load().then((_) => _checkPermissionOnFirstLaunch());
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
     super.dispose();
+  }
+
+  /// عند العودة للتطبيق (مثلًا بعد تفعيل المنبهات من إعدادات
+  /// الآيفون) نعيد فحص الحالة حتى يختفي التحذير فورًا.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _refreshPermissionStatus();
+    }
+  }
+
+  Future<void> _refreshPermissionStatus() async {
+    final status = await _engine.checkPermissionStatus();
+    if (!mounted) return;
+    setState(() {
+      _permissionStatus = status;
+      _alarmKitAvailable = status.viaAlarmKit;
+    });
+  }
+
+  /// عند أول تشغيل: إن لم يُطلب الإذن بعد، نشرح السبب ونطلبه.
+  /// إن كان مرفوضًا من قبل فلن يظهر طلب النظام أبدًا، ويكفي
+  /// التحذير الدائم أعلى الشاشة مع زر فتح إعدادات الآيفون.
+  Future<void> _checkPermissionOnFirstLaunch() async {
+    final status = await _engine.checkPermissionStatus();
+    if (!mounted) return;
+    setState(() {
+      _permissionStatus = status;
+      _alarmKitAvailable = status.viaAlarmKit;
+    });
+    if (status.status != AlarmPermissionStatus.notDetermined) return;
+    final viaAlarmKit = status.viaAlarmKit;
+    final allow = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => AlertDialog(
+        title: Text(
+          viaAlarmKit ? 'السماح بالمنبهات' : 'السماح بالإشعارات',
+          textAlign: TextAlign.center,
+        ),
+        content: Text(
+          viaAlarmKit
+              ? 'التطبيق منبه نظام حقيقي — حتى يرنّ قبل الصلاة، حتى '
+                  'لو كان الهاتف على الوضع الصامت، لازم تسمح '
+                  'بالمنبهات. بدون هذا الإذن لن يصلك أي منبه.'
+              : 'التطبيق منبه — حتى يرنّ قبل الصلاة لازم تسمح بالإشعارات '
+                  'والصوت. بدون هذا الإذن لن يصلك أي منبه.',
+          textAlign: TextAlign.center,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('لاحقًا'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: _green,
+              foregroundColor: Colors.white,
+            ),
+            child: Text(viaAlarmKit ? 'اسمح بالمنبهات' : 'اسمح بالإشعارات'),
+          ),
+        ],
+      ),
+    );
+    if (allow != true || !mounted) return;
+    final granted = await _engine.requestPermissions();
+    if (!mounted) return;
+    setState(
+      () => _permissionStatus = EnginePermissionStatus(
+        status: granted
+            ? AlarmPermissionStatus.granted
+            : AlarmPermissionStatus.denied,
+        viaAlarmKit: viaAlarmKit,
+      ),
+    );
+    if (!granted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            viaAlarmKit
+                ? 'المنبهات مغلقة — افتح إعدادات الآيفون وفعّلها حتى يرنّ المنبه'
+                : 'الإشعارات مغلقة — افتح إعدادات الآيفون وفعّلها حتى يرنّ المنبه',
+          ),
+        ),
+      );
+    }
+  }
+
+  /// إعادة جدولة كل المنبهات حسب الإعدادات الحالية (بعد تغيير عدد
+  /// المنبهات أو الصوت أو مدة الغفوة، أو إعادة تشغيل صلاة) — فقط إن
+  /// كان إذن المنبهات ممنوحًا؛ بدون إذن لا نلغي المنبهات الحالية
+  /// وهمًا (الجدولة تلغي الكل أولًا).
+  Future<void> _rescheduleIfPermitted() async {
+    if (_today == null) return;
+    final status = await _engine.checkPermissionStatus();
+    if (status.status != AlarmPermissionStatus.granted) return;
+    final days = <PrayerDay>[_today!];
+    if (_tomorrow != null) days.add(_tomorrow!);
+    await _engine.scheduleAlarms(days, _settings);
+  }
+
+  /// حوار يظهر عند محاولة ظبط المنبهات والإذن غير ممنوح:
+  /// إن لم يُطلب بعد يعرض طلب الإذن، وإن كان مرفوضًا أو صوته مغلقًا
+  /// يعرض زر فتح إعدادات الآيفون.
+  Future<void> _showPermissionNeededDialog(
+    EnginePermissionStatus status,
+  ) async {
+    final denied = status.status == AlarmPermissionStatus.denied;
+    final soundOff = status.status == AlarmPermissionStatus.soundOff;
+    final needsSettings = denied || soundOff;
+    final viaAlarmKit = status.viaAlarmKit;
+    final proceed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(
+          soundOff
+              ? 'صوت الإشعارات مغلق'
+              : (viaAlarmKit ? 'المنبهات مغلقة' : 'الإشعارات مغلقة'),
+          textAlign: TextAlign.center,
+        ),
+        content: Text(
+          soundOff
+              ? 'صوت الإشعارات مغلق من إعدادات الآيفون — المنبهات '
+                  'ستصل كبانر صامت بدون صوت. افتح إعدادات الآيفون '
+                  'وفعّل "الأصوات" لهذا التطبيق حتى يرنّ المنبه.'
+              : denied
+                  ? (viaAlarmKit
+                        ? 'منبهات النظام مرفوضة من إعدادات الآيفون، لذلك '
+                            'لن يرنّ أي منبه. افتح إعدادات الآيفون '
+                            'وفعّل "المنبهات" لهذا التطبيق.'
+                        : 'الإشعارات مرفوضة من إعدادات الآيفون، لذلك لن يرنّ أي '
+                            'منبه. افتح إعدادات الآيفون وفعّل الإشعارات والصوت '
+                            'لهذا التطبيق.')
+                  : (viaAlarmKit
+                        ? 'حتى يرنّ المنبه لازم تسمح بمنبهات النظام.'
+                        : 'حتى يرنّ المنبه لازم تسمح بالإشعارات والصوت.'),
+          textAlign: TextAlign.center,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('إلغاء'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: _green,
+              foregroundColor: Colors.white,
+            ),
+            child: Text(needsSettings ? 'فتح إعدادات الآيفون' : 'اسمح الآن'),
+          ),
+        ],
+      ),
+    );
+    if (proceed != true || !mounted) return;
+    if (needsSettings) {
+      await _engine.openAppSettings();
+      // عند العودة للتطبيق يعيد didChangeAppLifecycleState الفحص.
+    } else {
+      final granted = await _engine.requestPermissions();
+      if (!mounted) return;
+      setState(
+        () => _permissionStatus = EnginePermissionStatus(
+          status: granted
+              ? AlarmPermissionStatus.granted
+              : AlarmPermissionStatus.denied,
+          viaAlarmKit: viaAlarmKit,
+        ),
+      );
+    }
   }
 
   Future<void> _load() async {
@@ -106,6 +292,13 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  /// أي تغيير في الإعدادات (عدد المنبهات، الصوت، الغفوة) يعيد جدولة
+  /// المنبهات المجدولة حتى يطبَّق فورًا بدون انتظار ضغطة "ظبط منبهات".
+  void _onSettingsChanged() {
+    setState(() {});
+    _rescheduleIfPermitted();
+  }
+
   /// الصلاة القادمة: من اليوم، وإلا فجر الغد.
   (Prayer, DateTime, bool) _nextPrayer() {
     if (_today != null) {
@@ -119,25 +312,33 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _scheduleAll() async {
     if (_today == null) return;
-    final granted = await _notifications.requestPermissions();
-    if (!granted) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('فعّل الإشعارات من إعدادات الآيفون أولًا'),
-        ),
-      );
+    // بدون إذن منبهات لن يرنّ أي منبه — لا نجدول وهمًا.
+    final status = await _engine.checkPermissionStatus();
+    if (!mounted) return;
+    setState(() {
+      _permissionStatus = status;
+      _alarmKitAvailable = status.viaAlarmKit;
+    });
+    if (status.status != AlarmPermissionStatus.granted) {
+      await _showPermissionNeededDialog(status);
       return;
     }
     final days = <PrayerDay>[_today!];
     if (_tomorrow != null) days.add(_tomorrow!);
-    final count = await _notifications.scheduleAlarms(days, _settings);
+    final result = await _engine.scheduleAlarms(days, _settings);
     if (!mounted) return;
     setState(() {
-      _statusMessage = 'تم ظبط $count منبهًا لليوم وغدًا';
+      _statusMessage = status.viaAlarmKit
+          ? 'تم ظبط ${result.scheduled} منبه نظام لليوم وغدًا — '
+              'سيرنّ حتى والهاتف على الوضع الصامت'
+          : result.droppedToday > 0
+              ? 'تم ظبط ${result.scheduled} منبهًا — تنبيه: iOS يسمح بـ 64 '
+                  'منبهًا فقط، فلم تُجدول ${result.droppedToday} منبهات من '
+                  'اليوم. قلّل العدد لكل صلاة لو أردت الكل.'
+              : 'تم ظبط ${result.scheduled} منبهًا لليوم وغدًا';
     });
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('تم ظبط $count منبهًا بنجاح')),
+      SnackBar(content: Text(_statusMessage!)),
     );
   }
 
@@ -176,8 +377,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 MaterialPageRoute(
                   builder: (_) => SettingsScreen(
                     settings: _settings,
-                    notifications: _notifications,
-                    onChanged: () => setState(() {}),
+                    engine: _engine,
+                    onChanged: _onSettingsChanged,
                   ),
                 ),
               );
@@ -194,6 +395,30 @@ class _HomeScreenState extends State<HomeScreen> {
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
+                  if (_permissionStatus != null)
+                    PermissionWarningBanner(
+                      status: _permissionStatus!.status,
+                      viaAlarmKit: _permissionStatus!.viaAlarmKit,
+                      onRequestPermission: () async {
+                        final granted =
+                            await _engine.requestPermissions();
+                        if (mounted) {
+                          setState(
+                            () => _permissionStatus = EnginePermissionStatus(
+                              status: granted
+                                  ? AlarmPermissionStatus.granted
+                                  : AlarmPermissionStatus.denied,
+                              viaAlarmKit:
+                                  _permissionStatus!.viaAlarmKit,
+                            ),
+                          );
+                        }
+                      },
+                      onOpenSettings: () async {
+                        await _engine.openAppSettings();
+                      },
+                    ),
+                  if (_permissionStatus != null) const SizedBox(height: 12),
                   _buildDateHeader(),
                   const SizedBox(height: 16),
                   _buildNextPrayerCard(),
@@ -221,11 +446,30 @@ class _HomeScreenState extends State<HomeScreen> {
                   ],
                   const SizedBox(height: 16),
                   Text(
-                    'المنبهات إشعارات بصوت (لا يمكن لأي تطبيق إضافة منبه '
-                    'لتطبيق الساعة). افتح التطبيق مرة يوميًا لتجديد المنبهات.',
+                    _alarmKitAvailable == true
+                        ? 'المنبهات منبهات نظام حقيقية ترنّ حتى لو كان '
+                            'الهاتف على الوضع الصامت أو في وضع التركيز. '
+                            'افتح التطبيق مرة يوميًا لتجديد المنبهات.'
+                        : 'المنبهات إشعارات بصوت (لا يمكن لأي تطبيق إضافة منبه '
+                            'لتطبيق الساعة). افتح التطبيق مرة يوميًا لتجديد المنبهات.',
                     textAlign: TextAlign.center,
                     style: TextStyle(color: Colors.grey[600], fontSize: 12),
                   ),
+                  if (_alarmKitAvailable != true)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(
+                        'تأكد أن زر كتم الصوت (الصامت) مغلق — الإشعارات لا '
+                        'تصدر صوتًا والهاتف صامت (ساعة الآيفون وحدها هي '
+                        'التي ترنّ والهاتف صامت).',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: Colors.grey[600],
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
                   if (_today != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 4),
@@ -420,6 +664,14 @@ class _HomeScreenState extends State<HomeScreen> {
                   activeThumbColor: _green,
                   onChanged: (v) async {
                     await _settings.setEnabled(prayer, v);
+                    if (!v) {
+                      // إطفاء الصلاة يلغي فورًا كل منبهاتها المجدولة
+                      // (اليوم وغدًا) حتى لا تصل بعد إطفائها.
+                      await _engine.cancelAllForPrayer(prayer);
+                    } else {
+                      // إعادة التشغيل تعيد جدولة منبهاتها.
+                      await _rescheduleIfPermitted();
+                    }
                     setState(() {});
                   },
                 ),

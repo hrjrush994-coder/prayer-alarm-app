@@ -1,7 +1,7 @@
 name: prayer_alarm
 description: منبه الصلاة — منبهات متتالية قبل كل صلاة.
 publish_to: 'none'
-version: 1.0.3+4
+version: 1.0.4+5
 
 environment:
   sdk: ^3.5.0
@@ -19,6 +19,8 @@ dependencies:
   http: ^1.2.2
   shared_preferences: ^2.2.3
   timezone: ^0.10.1
+  alarm_kit: ^0.1.1
+  uuid: ^4.6.0
 
 dev_dependencies:
   flutter_test:

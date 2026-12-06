@@ -29,10 +29,10 @@ void main() {
       expect(times.last, DateTime(2026, 12, 6, 5, 4));
     });
 
-    test('count is clamped to 1..10', () {
+    test('count is clamped to 1..20', () {
       final prayerTime = DateTime(2026, 12, 6, 12, 0);
       expect(AlarmLogic.alarmTimesFor(prayerTime, 0).length, 1);
-      expect(AlarmLogic.alarmTimesFor(prayerTime, 99).length, 10);
+      expect(AlarmLogic.alarmTimesFor(prayerTime, 99).length, 20);
     });
   });
 

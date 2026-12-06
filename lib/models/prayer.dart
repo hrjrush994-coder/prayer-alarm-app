@@ -45,12 +45,17 @@ class PrayerDay {
 
 /// منطق المنبهات — دوال خالصة (pure) قابلة للاختبار بدون أي اعتماديات.
 class AlarmLogic {
+  /// أقل وأقصى عدد منبهات قبل كل صلاة.
+  static const int minAlarmsPerPrayer = 1;
+  static const int maxAlarmsPerPrayer = 20;
+
   /// يولّد أوقات المنبهات قبل الصلاة: منبه كل دقيقة حتى وقت الصلاة.
   ///
   /// مثال: صلاة الظهر 12:00 وعدد 5 ←
   /// [11:55، 11:56، 11:57، 11:58، 11:59].
   static List<DateTime> alarmTimesFor(DateTime prayerTime, int count) {
-    final safeCount = count.clamp(1, 10);
+    final safeCount =
+        count.clamp(minAlarmsPerPrayer, maxAlarmsPerPrayer);
     return List<DateTime>.generate(
       safeCount,
       (i) => prayerTime.subtract(Duration(minutes: safeCount - i)),

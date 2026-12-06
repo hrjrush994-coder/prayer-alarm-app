@@ -2,10 +2,12 @@ import 'dart:async';
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../models/prayer.dart';
-import '../services/notification_service.dart';
+import '../services/alarm_engine.dart';
 import '../services/settings_service.dart';
+import '../widgets/permission_warning_banner.dart';
 
 const _green = Color(0xFF0B6B4F);
 const _greenDark = Color(0xFF084E3A);
@@ -17,20 +19,21 @@ class SettingsScreen extends StatefulWidget {
     super.key,
     required this.settings,
     required this.onChanged,
-    this.notifications,
+    required this.engine,
   });
 
   final SettingsService settings;
   final VoidCallback onChanged;
 
-  /// خدمة الإشعارات (لزر تجربة المنبه). إن لم تُمرَّر، يُخفى الزرار.
-  final NotificationService? notifications;
+  /// محرك المنبهات (لزر تجربة المنبه وحالة الإذن).
+  final AlarmEngine engine;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
 }
 
-class _SettingsScreenState extends State<SettingsScreen> {
+class _SettingsScreenState extends State<SettingsScreen>
+    with WidgetsBindingObserver {
   final _player = AudioPlayer();
   final _snoozeController = TextEditingController();
   final _snoozeFocus = FocusNode();
@@ -38,32 +41,72 @@ class _SettingsScreenState extends State<SettingsScreen> {
   String? _snoozeError;
   bool _testing = false;
 
+  /// حالة إذن المنبهات (null = لم تُفحص بعد).
+  EnginePermissionStatus? _permissionStatus;
+
+  /// سياق صوتي لمعاينة الأصوات بفئة التشغيل (Playback) حتى تُسمع
+  /// حتى والهاتف على الوضع الصامت.
+  static final _previewAudioContext = AudioContext(
+    iOS: AudioContextIOS(
+      category: AVAudioSessionCategory.playback,
+      options: const {AVAudioSessionOptions.mixWithOthers},
+    ),
+  );
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _snoozeController.text = '${widget.settings.snoozeMinutes}';
     _player.onPlayerComplete.listen((_) {
       if (mounted) setState(() => _playingSound = null);
     });
+    _player.setAudioContext(_previewAudioContext);
+    _refreshPermissionStatus();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _player.dispose();
     _snoozeController.dispose();
     _snoozeFocus.dispose();
     super.dispose();
   }
 
-  /// معاينة صوت: الضغط على أي صوت يشغّله فورًا قبل اختياره.
+  /// عند العودة من إعدادات الآيفون نعيد فحص الإذن.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _refreshPermissionStatus();
+    }
+  }
+
+  Future<void> _refreshPermissionStatus() async {
+    final status = await widget.engine.checkPermissionStatus();
+    if (!mounted) return;
+    setState(() => _permissionStatus = status);
+  }
+
+  /// معاينة صوت: الضغط على أي صوت يشغّله فورًا قبل اختياره، والضغط
+  /// عليه مرة أخرى أثناء التشغيل يوقفه (مهم لأن صوت الرنين ~29 ثانية).
+  /// الصوت الافتراضي للنظام ليس ملفًا داخل التطبيق، لذلك نشغّل
+  /// صوت تنبيه النظام (قريب منه) بدلًا من الصمت.
   Future<void> _previewSound(String value) async {
+    if (_playingSound == value) {
+      await _player.stop();
+      if (mounted) setState(() => _playingSound = null);
+      return;
+    }
     if (value == 'default') {
-      // الصوت الافتراضي للنظام لا يمكن تشغيله من التطبيق؛
-      // نوضح ذلك بدلًا من الصمت.
+      await SystemSound.play(SystemSoundType.alert);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('هذا هو صوت الإشعارات الافتراضي للآيفون'),
+          content: Text(
+            'هذا صوت تنبيه النظام — قريب من صوت الإشعارات الافتراضي '
+            'للآيفون',
+          ),
         ),
       );
       return;
@@ -71,7 +114,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     try {
       await _player.stop();
       setState(() => _playingSound = value);
-      await _player.play(AssetSource('sounds/$value.wav'));
+      await _player.play(
+        AssetSource('sounds/$value.wav'),
+        ctx: _previewAudioContext,
+      );
     } catch (_) {
       if (mounted) setState(() => _playingSound = null);
     }
@@ -105,18 +151,77 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   /// تجربة المنبه: عدّ تنازلي 5 ثوانٍ ثم منبه تجريبي حقيقي
   /// بالصوت المختار وزرّي غفوة/إغلاق.
+  ///
+  /// على iOS 26+ المنبه التجريبي منبه نظام حقيقي بشاشة القفل
+  /// الكاملة؛ وبدون إذن منبهات لن يظهر أبدًا: إن لم يُطلب الإذن
+  /// بعد نطلبه، وإن كان مرفوضًا نعرض زر فتح إعدادات الآيفون.
   Future<void> _testAlarm() async {
-    final notifications = widget.notifications;
-    if (notifications == null || _testing) return;
-    final granted = await notifications.requestPermissions();
+    if (_testing) return;
+    final engine = widget.engine;
+    final status = await engine.checkPermissionStatus();
     if (!mounted) return;
-    if (!granted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('فعّل الإشعارات من إعدادات الآيفون أولًا'),
+    setState(() => _permissionStatus = status);
+    if (status.status == AlarmPermissionStatus.denied) {
+      final viaAlarmKit = status.viaAlarmKit;
+      final open = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(
+            viaAlarmKit ? 'المنبهات مغلقة' : 'الإشعارات مغلقة',
+            textAlign: TextAlign.center,
+          ),
+          content: Text(
+            viaAlarmKit
+                ? 'منبهات النظام مرفوضة من إعدادات الآيفون، لذلك لن '
+                    'يرنّ المنبه التجريبي ولا أي منبه. افتح إعدادات '
+                    'الآيفون وفعّل "المنبهات" لهذا التطبيق.'
+                : 'الإشعارات مرفوضة من إعدادات الآيفون، لذلك لن يرنّ المنبه '
+                    'التجريبي ولا أي منبه. افتح إعدادات الآيفون وفعّل '
+                    'الإشعارات والصوت لهذا التطبيق.',
+            textAlign: TextAlign.center,
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('إلغاء'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: _green,
+                foregroundColor: Colors.white,
+              ),
+              child: const Text('فتح إعدادات الآيفون'),
+            ),
+          ],
         ),
       );
+      if (open == true) await engine.openAppSettings();
       return;
+    }
+    if (status.status == AlarmPermissionStatus.notDetermined) {
+      final granted = await engine.requestPermissions();
+      if (!mounted) return;
+      setState(
+        () => _permissionStatus = EnginePermissionStatus(
+          status: granted
+              ? AlarmPermissionStatus.granted
+              : AlarmPermissionStatus.denied,
+          viaAlarmKit: status.viaAlarmKit,
+        ),
+      );
+      if (!granted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              status.viaAlarmKit
+                  ? 'فعّل المنبهات من إعدادات الآيفون أولًا'
+                  : 'فعّل الإشعارات من إعدادات الآيفون أولًا',
+            ),
+          ),
+        );
+        return;
+      }
     }
     setState(() => _testing = true);
     var remaining = 5;
@@ -158,7 +263,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         );
       },
     );
-    await notifications.scheduleTestAlarm(widget.settings);
+    await widget.engine.scheduleTestAlarm(widget.settings);
     if (!mounted) return;
     setState(() => _testing = false);
     ScaffoldMessenger.of(context).showSnackBar(
@@ -180,6 +285,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          if (_permissionStatus != null)
+            PermissionWarningBanner(
+              status: _permissionStatus!.status,
+              viaAlarmKit: _permissionStatus!.viaAlarmKit,
+              onRequestPermission: () async {
+                final granted =
+                    await widget.engine.requestPermissions();
+                if (mounted) {
+                  setState(
+                    () => _permissionStatus = EnginePermissionStatus(
+                      status: granted
+                          ? AlarmPermissionStatus.granted
+                          : AlarmPermissionStatus.denied,
+                      viaAlarmKit: _permissionStatus!.viaAlarmKit,
+                    ),
+                  );
+                }
+              },
+              onOpenSettings: () async {
+                await widget.engine.openAppSettings();
+              },
+            ),
+          if (_permissionStatus != null) const SizedBox(height: 16),
           const Text(
             'عدد المنبهات قبل كل صلاة',
             style: TextStyle(
@@ -222,6 +350,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: Column(
               children: SettingsService.soundOptions.map(_soundRow).toList(),
             ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            _permissionStatus?.viaAlarmKit == true
+                ? 'ملاحظة: منبهات النظام ترنّ حتى لو كان زر كتم الصوت '
+                    '(الصامت) مفعّلًا. أصوات المعاينة هنا تُسمع حتى '
+                    'والهاتف صامت.'
+                : 'ملاحظة: إذا كان زر كتم الصوت (الصامت) مفعّلًا، فلن تسمع '
+                    'صوت الإشعارات — أغلقه حتى يرنّ المنبه. أصوات المعاينة هنا '
+                    'تُسمع حتى والهاتف صامت.',
+            style: const TextStyle(color: Colors.grey, fontSize: 13),
           ),
           const SizedBox(height: 24),
           const Text(
@@ -312,62 +451,63 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ],
           ),
-          if (widget.notifications != null) ...[
-            const SizedBox(height: 28),
-            const Text(
-              'تجربة المنبه',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: _greenDark,
-              ),
-            ),
-            const SizedBox(height: 4),
-            const Text(
-              'جرّب بنفسك: عدّ تنازلي 5 ثوانٍ ثم يرنّ منبه تجريبي حقيقي '
-              'بالصوت المختار، مع زرّي غفوة وإغلاق، للتأكد أن المنبهات '
-              'تعمل قبل وقت الصلاة.',
-              style: TextStyle(color: Colors.grey),
-            ),
-            const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              height: 52,
-              child: ElevatedButton.icon(
-                onPressed: _testing ? null : _testAlarm,
-                icon: _testing
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(
-                          color: Colors.white,
-                          strokeWidth: 2.5,
-                        ),
-                      )
-                    : const Icon(Icons.alarm_on, size: 24),
-                label: Text(
-                  _testing ? 'جارٍ تجهيز المنبه التجريبي…' : 'جرّب المنبه',
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: _gold,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(26),
-                  ),
-                ),
-              ),
-            ),
-          ],
-          const SizedBox(height: 24),
+          const SizedBox(height: 28),
           const Text(
-            'ملاحظة: نظام iOS يسمح بحد أقصى 64 إشعارًا معلّقًا لكل تطبيق، '
-            'لذلك تُجدول المنبهات ليومين فقط في كل مرة. افتح التطبيق مرة '
-            'يوميًا لتجديدها.',
-            style: TextStyle(color: Colors.grey, fontSize: 13),
+            'تجربة المنبه',
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+              color: _greenDark,
+            ),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'جرّب بنفسك: عدّ تنازلي 5 ثوانٍ ثم يرنّ منبه تجريبي حقيقي '
+            'بالصوت المختار، مع زرّي غفوة وإغلاق، للتأكد أن المنبهات '
+            'تعمل قبل وقت الصلاة.',
+            style: TextStyle(color: Colors.grey),
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            height: 52,
+            child: ElevatedButton.icon(
+              onPressed: _testing ? null : _testAlarm,
+              icon: _testing
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        color: Colors.white,
+                        strokeWidth: 2.5,
+                      ),
+                    )
+                  : const Icon(Icons.alarm_on, size: 24),
+              label: Text(
+                _testing ? 'جارٍ تجهيز المنبه التجريبي…' : 'جرّب المنبه',
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: _gold,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(26),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 24),
+          Text(
+            _permissionStatus?.viaAlarmKit == true
+                ? 'ملاحظة: منبهات النظام لا حدّ 64 لها — تُجدول منبهات '
+                    'اليوم والغد كلها. افتح التطبيق مرة يوميًا لتجديدها.'
+                : 'ملاحظة: نظام iOS يسمح بحد أقصى 64 إشعارًا معلّقًا لكل تطبيق، '
+                    'لذلك تُجدول منبهات اليوم أولًا ثم الغد بما يتبقى من أماكن. '
+                    'افتح التطبيق مرة يوميًا لتجديدها.',
+            style: const TextStyle(color: Colors.grey, fontSize: 13),
           ),
         ],
       ),
@@ -438,7 +578,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             IconButton(
               icon: const Icon(Icons.add_circle_outline, color: _green),
-              onPressed: count < 10
+              onPressed: count < AlarmLogic.maxAlarmsPerPrayer
                   ? () async {
                       await widget.settings.setCount(prayer, count + 1);
                       setState(() {});

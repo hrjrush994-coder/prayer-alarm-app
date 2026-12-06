@@ -1,5 +1,5 @@
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:hijri/hijri_calendar.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
@@ -21,20 +21,23 @@ Future<void> main() async {
   // التاريخ الهجري بالعربية.
   HijriCalendar.setLocal('ar');
 
-  // الإشعارات + معالجة زر الغفوة أثناء فتح التطبيق.
+  // الإشعارات + معالجة زرّي الغفوة والإغلاق أثناء فتح التطبيق.
+  // (معالج الإغلاق يلغي المنبهات المتبقية لنفس الصلاة في نفس اليوم
+  // فقط؛ ومعالج الغفوة يجدول تذكيرًا واحدًا.)
   final notifications = NotificationService();
   await notifications.init(
-    onForegroundAction: (response) async {
-      if (response.actionId != NotificationService.actionSnooze) return;
-      final parts = (response.payload ?? '').split('|');
-      if (parts.length < 3) return;
-      final prefs = await SharedPreferences.getInstance();
-      await notifications.scheduleSnooze(
-        parts[1],
-        int.tryParse(parts[2]) ?? 5,
-        sound: prefs.getString('sound') ?? 'alarm',
-      );
-    },
+    onForegroundAction: notifications.handleForegroundAction,
+  );
+
+  // معاينات الأصوات تُسمع حتى والهاتف على الوضع الصامت:
+  // فئة التشغيل (Playback) لا يحجبها زر كتم الصوت.
+  await AudioPlayer.global.setAudioContext(
+    AudioContext(
+      iOS: AudioContextIOS(
+        category: AVAudioSessionCategory.playback,
+        options: const {AVAudioSessionOptions.mixWithOthers},
+      ),
+    ),
   );
 
   runApp(const PrayerAlarmApp());

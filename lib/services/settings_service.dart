@@ -4,8 +4,10 @@ import '../models/prayer.dart';
 
 /// إعدادات المنبهات — تُحفظ محليًا.
 ///
-/// - عدد المنبهات قبل كل صلاة (1–10، الافتراضي 5): منبه كل دقيقة
-///   حتى وقت الصلاة.
+/// - عدد المنبهات قبل كل صلاة (1–20، الافتراضي 5): منبه كل دقيقة
+///   حتى وقت الصلاة. ملاحظة: iOS يسمح بحد أقصى 64 إشعارًا معلّقًا،
+///   فمع 20 منبهًا لكل صلاة تُجدول منبهات اليوم أولًا ثم الغد بما
+///   يتبقى من أماكن.
 /// - صوت المنبه: اسم ملف الصوت بدون الامتداد ('alarm'، 'chime'،
 ///   'beep'، 'gentle') أو 'default' للصوت الافتراضي للآيفون.
 ///   كل صوت مخصص مرفق بالتطبيق كملف ‎.wav في حزمة iOS.
@@ -32,6 +34,13 @@ class SettingsService {
   static String? notificationSoundFile(String sound) =>
       sound == 'default' ? null : '$sound.wav';
 
+  /// اسم صوت منبه النظام (AlarmKit)، أو null للصوت الافتراضي.
+  /// AlarmKit يأخذ اسم الملف بدون الامتداد (على طريقة جلسة WWDC25:
+  /// AlertSound.named("Chime"))، والملف ‎.wav موجود في جذر حزمة
+  /// التطبيق وأقصر من 30 ثانية.
+  static String? alarmKitSoundName(String sound) =>
+      sound == 'default' ? null : sound;
+
   /// تحليل مدة غفوة يكتبها المستخدم: عدد صحيح بين 1 و60 دقيقة،
   /// أو null إذا كانت غير صالحة.
   static int? parseSnoozeMinutes(String input) {
@@ -44,6 +53,12 @@ class SettingsService {
   static bool isValidSnoozeMinutes(int value) =>
       value >= minSnoozeMinutes && value <= maxSnoozeMinutes;
 
+  /// تقييد عدد المنبهات قبل كل صلاة بين الحدين المسموحين (1–20).
+  static int clampCount(int value) => value.clamp(
+        AlarmLogic.minAlarmsPerPrayer,
+        AlarmLogic.maxAlarmsPerPrayer,
+      );
+
   Map<Prayer, bool> enabled = {for (final p in Prayer.values) p: true};
   Map<Prayer, int> counts = {for (final p in Prayer.values) p: _defaultCount};
   String sound = 'alarm';
@@ -53,8 +68,7 @@ class SettingsService {
     final prefs = await SharedPreferences.getInstance();
     for (final p in Prayer.values) {
       enabled[p] = prefs.getBool('enabled_${p.key}') ?? true;
-      counts[p] =
-          (prefs.getInt('count_${p.key}') ?? _defaultCount).clamp(1, 10);
+      counts[p] = clampCount(prefs.getInt('count_${p.key}') ?? _defaultCount);
     }
     sound = prefs.getString('sound') ?? 'alarm';
     snoozeMinutes =
@@ -71,7 +85,7 @@ class SettingsService {
   }
 
   Future<void> setCount(Prayer prayer, int value) async {
-    counts[prayer] = value.clamp(1, 10);
+    counts[prayer] = clampCount(value);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt('count_${prayer.key}', counts[prayer]!);
   }

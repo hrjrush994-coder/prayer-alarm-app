@@ -6,11 +6,43 @@ import '../models/prayer.dart';
 ///
 /// - عدد المنبهات قبل كل صلاة (1–10، الافتراضي 5): منبه كل دقيقة
 ///   حتى وقت الصلاة.
-/// - صوت المنبه: "alarm" (صوت مخصص مرفق بالتطبيق) أو "default".
-/// - مدة الغفوة بالدقائق (الافتراضي 5).
+/// - صوت المنبه: اسم ملف الصوت بدون الامتداد ('alarm'، 'chime'،
+///   'beep'، 'gentle') أو 'default' للصوت الافتراضي للآيفون.
+///   كل صوت مخصص مرفق بالتطبيق كملف ‎.wav في حزمة iOS.
+/// - مدة الغفوة بالدقائق (1–60، الافتراضي 5).
 class SettingsService {
   static const _defaultCount = 5;
   static const _defaultSnoozeMinutes = 5;
+
+  /// أقل وأقصى مدة غفوة يقبلها التطبيق (بالدقائق).
+  static const minSnoozeMinutes = 1;
+  static const maxSnoozeMinutes = 60;
+
+  /// الأصوات المتاحة: (القيمة المخزنة، الاسم المعروض).
+  /// 'default' تعني الصوت الافتراضي لنظام iOS.
+  static const List<(String, String)> soundOptions = [
+    ('alarm', 'صوت منبه مخصص'),
+    ('chime', 'نغمة هادئة'),
+    ('beep', 'رنين متقطع'),
+    ('gentle', 'جرس ناعم'),
+    ('default', 'الصوت الافتراضي للآيفون'),
+  ];
+
+  /// اسم ملف صوت الإشعار في حزمة iOS، أو null للصوت الافتراضي.
+  static String? notificationSoundFile(String sound) =>
+      sound == 'default' ? null : '$sound.wav';
+
+  /// تحليل مدة غفوة يكتبها المستخدم: عدد صحيح بين 1 و60 دقيقة،
+  /// أو null إذا كانت غير صالحة.
+  static int? parseSnoozeMinutes(String input) {
+    final value = int.tryParse(input.trim());
+    if (value == null) return null;
+    if (!isValidSnoozeMinutes(value)) return null;
+    return value;
+  }
+
+  static bool isValidSnoozeMinutes(int value) =>
+      value >= minSnoozeMinutes && value <= maxSnoozeMinutes;
 
   Map<Prayer, bool> enabled = {for (final p in Prayer.values) p: true};
   Map<Prayer, int> counts = {for (final p in Prayer.values) p: _defaultCount};
@@ -25,7 +57,11 @@ class SettingsService {
           (prefs.getInt('count_${p.key}') ?? _defaultCount).clamp(1, 10);
     }
     sound = prefs.getString('sound') ?? 'alarm';
-    snoozeMinutes = prefs.getInt('snooze_minutes') ?? _defaultSnoozeMinutes;
+    snoozeMinutes =
+        (prefs.getInt('snooze_minutes') ?? _defaultSnoozeMinutes).clamp(
+      minSnoozeMinutes,
+      maxSnoozeMinutes,
+    );
   }
 
   Future<void> setEnabled(Prayer prayer, bool value) async {
@@ -47,8 +83,8 @@ class SettingsService {
   }
 
   Future<void> setSnoozeMinutes(int value) async {
-    snoozeMinutes = value;
+    snoozeMinutes = value.clamp(minSnoozeMinutes, maxSnoozeMinutes);
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt('snooze_minutes', value);
+    await prefs.setInt('snooze_minutes', snoozeMinutes);
   }
 }

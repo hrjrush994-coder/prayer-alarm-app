@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:hijri/hijri_calendar.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
@@ -12,7 +13,8 @@ const _green = Color(0xFF0B6B4F);
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // القاهرة — التوقيت المحلي للمنبهات.
+  // القاهرة — التوقيت المحلي للمنبهات (نفس توقيت مصر كلها،
+  // والمنصورة في نفس المنطقة الزمنية).
   tzdata.initializeTimeZones();
   tz.setLocalLocation(tz.getLocation('Africa/Cairo'));
 
@@ -26,9 +28,11 @@ Future<void> main() async {
       if (response.actionId != NotificationService.actionSnooze) return;
       final parts = (response.payload ?? '').split('|');
       if (parts.length < 3) return;
+      final prefs = await SharedPreferences.getInstance();
       await notifications.scheduleSnooze(
         parts[1],
         int.tryParse(parts[2]) ?? 5,
+        sound: prefs.getString('sound') ?? 'alarm',
       );
     },
   );

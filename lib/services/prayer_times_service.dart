@@ -7,16 +7,26 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/prayer.dart';
 
-/// جلب مواقيت الصلاة للقاهرة وحفظها محليًا.
+/// جلب مواقيت الصلاة للمنصورة وحفظها محليًا.
 ///
 /// المصدر الأساسي: Aladhan API — الطريقة 5
-/// (الهيئة المصرية العامة للمساحة)، timingsByCity للقاهرة.
+/// (الهيئة المصرية العامة للمساحة)، timingsByCity للمنصورة.
 /// عند فشل الشبكة: حساب محلي بنفس الطريقة عبر حزمة adhan،
 /// فالتطبيق يعمل دائمًا حتى بدون إنترنت.
 class PrayerTimesService {
-  static const _cachePrefix = 'prayer_times_';
-  static const _city = 'Cairo';
-  static const _country = 'Egypt';
+  // بادئة الكاش تتضمن المدينة حتى لا تُستخدم مواقيت القاهرة
+  // المحفوظة من إصدارات سابقة.
+  static const _cachePrefix = 'prayer_times_mansoura_';
+
+  /// المدينة (للعرض وللـ API).
+  static const city = 'Mansoura';
+  static const cityArabic = 'المنصورة';
+  static const country = 'Egypt';
+
+  /// إحداثيات المنصورة (قرية الخيارية، مركز المنصورة).
+  static const mansouraLatitude = 31.0409;
+  static const mansouraLongitude = 31.3807;
+
   static const _method = 5; // الهيئة المصرية العامة للمساحة
 
   /// مواقيت [date] (اليوم فقط). يستخدم الكاش أولًا، ثم الشبكة،
@@ -32,7 +42,7 @@ class PrayerTimesService {
       return fromApi;
     }
 
-    final local = _calculateLocally(day);
+    final local = calculateLocally(day);
     await _writeCache(day, local);
     return local;
   }
@@ -53,7 +63,7 @@ class PrayerTimesService {
     try {
       final uri = Uri.parse(
         'https://api.aladhan.com/v1/timingsByCity'
-        '?city=$_city&country=$_country&method=$_method',
+        '?city=$city&country=$country&method=$_method',
       );
       final res = await http.get(uri).timeout(const Duration(seconds: 15));
       if (res.statusCode != 200) return null;
@@ -81,11 +91,12 @@ class PrayerTimesService {
     }
   }
 
-  /// حساب محلي بنفس الطريقة (مصر) — يعمل بدون إنترنت.
-  PrayerDay _calculateLocally(DateTime day) {
+  /// حساب محلي بنفس الطريقة (مصر) لإحداثيات المنصورة —
+  /// يعمل بدون إنترنت. عام ليكون قابلًا للاختبار.
+  static PrayerDay calculateLocally(DateTime day) {
     final params = CalculationMethod.egyptian.getParameters();
     final pt = PrayerTimes(
-      Coordinates(30.0444, 31.2357), // القاهرة
+      Coordinates(mansouraLatitude, mansouraLongitude), // المنصورة
       DateComponents(day.year, day.month, day.day),
       params,
     );

@@ -1,4 +1,5 @@
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
@@ -15,6 +16,8 @@ class NotificationService {
   static const String actionSnooze = 'snooze';
   static const String actionDismiss = 'dismiss';
   static const int maxPending = 64; // حد iOS للإشعارات المعلّقة
+  static const int snoozeNotificationId = 999999;
+  static const int testNotificationId = 999998;
 
   final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
@@ -61,6 +64,7 @@ class NotificationService {
   /// ضغط زر في الإشعار بينما التطبيق في الخلفية أو مغلق:
   /// يعمل في isolate منفصل، فيعيد تهيئة الإضافات ويجدول الغفوة.
   /// الـ payload يحمل كل ما يلزم: "alarm|<اسم الصلاة>|<مدة الغفوة>".
+  /// الصوت يُقرأ من الإعدادات المحفوظة (الصوت المختار حاليًا).
   @pragma('vm:entry-point')
   static Future<void> _onBackgroundNotificationResponse(
     NotificationResponse response,
@@ -70,6 +74,8 @@ class NotificationService {
     if (parts.length < 3) return;
     final prayerName = parts[1];
     final snoozeMinutes = int.tryParse(parts[2]) ?? 5;
+    final prefs = await SharedPreferences.getInstance();
+    final sound = prefs.getString('sound') ?? 'alarm';
     tzdata.initializeTimeZones();
     tz.setLocalLocation(tz.getLocation('Africa/Cairo'));
     final plugin = FlutterLocalNotificationsPlugin();
@@ -79,19 +85,19 @@ class NotificationService {
       ),
     );
     await plugin.zonedSchedule(
-      999999,
+      snoozeNotificationId,
       'منبه الصلاة',
       'غفوة: تذكير بصلاة $prayerName',
       tz.TZDateTime.from(
         DateTime.now().add(Duration(minutes: snoozeMinutes)),
         tz.local,
       ),
-      const NotificationDetails(
+      NotificationDetails(
         iOS: DarwinNotificationDetails(
           presentAlert: true,
           presentBanner: true,
           presentSound: true,
-          sound: 'alarm.wav',
+          sound: SettingsService.notificationSoundFile(sound),
           categoryIdentifier: categoryId,
         ),
       ),
@@ -163,7 +169,7 @@ class NotificationService {
             presentAlert: true,
             presentBanner: true,
             presentSound: true,
-            sound: settings.sound == 'alarm' ? 'alarm.wav' : null,
+            sound: SettingsService.notificationSoundFile(settings.sound),
             categoryIdentifier: categoryId,
           ),
         ),
@@ -178,21 +184,26 @@ class NotificationService {
   }
 
   /// جدولة منبه غفوة واحد بعد [minutes] دقيقة (من داخل التطبيق).
-  Future<void> scheduleSnooze(String prayerName, int minutes) async {
+  /// [sound] هو الصوت المختار حاليًا في الإعدادات.
+  Future<void> scheduleSnooze(
+    String prayerName,
+    int minutes, {
+    String sound = 'alarm',
+  }) async {
     await _plugin.zonedSchedule(
-      999999,
+      snoozeNotificationId,
       'منبه الصلاة',
       'غفوة: تذكير بصلاة $prayerName',
       tz.TZDateTime.from(
         DateTime.now().add(Duration(minutes: minutes)),
         tz.local,
       ),
-      const NotificationDetails(
+      NotificationDetails(
         iOS: DarwinNotificationDetails(
           presentAlert: true,
           presentBanner: true,
           presentSound: true,
-          sound: 'alarm.wav',
+          sound: SettingsService.notificationSoundFile(sound),
           categoryIdentifier: categoryId,
         ),
       ),
@@ -200,6 +211,34 @@ class NotificationService {
       uiLocalNotificationDateInterpretation:
           UILocalNotificationDateInterpretation.absoluteTime,
       payload: 'snoozed|$prayerName',
+    );
+  }
+
+  /// جدولة منبه تجريبي بعد [delay] (افتراضي ثانية واحدة) بالصوت
+  /// المختار حاليًا، مع زرّي غفوة/إغلاق — للتحقق أن المنبهات
+  /// ترن فعلًا. الإشعار نفسه مكتوب عليه أنه تجريبي.
+  Future<void> scheduleTestAlarm(
+    SettingsService settings, {
+    Duration delay = const Duration(seconds: 1),
+  }) async {
+    await _plugin.zonedSchedule(
+      testNotificationId,
+      'منبه الصلاة',
+      'منبه تجريبي — هكذا سيرن منبه الصلاة',
+      tz.TZDateTime.from(DateTime.now().add(delay), tz.local),
+      NotificationDetails(
+        iOS: DarwinNotificationDetails(
+          presentAlert: true,
+          presentBanner: true,
+          presentSound: true,
+          sound: SettingsService.notificationSoundFile(settings.sound),
+          categoryIdentifier: categoryId,
+        ),
+      ),
+      androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+      uiLocalNotificationDateInterpretation:
+          UILocalNotificationDateInterpretation.absoluteTime,
+      payload: 'test|تجريبي|${settings.snoozeMinutes}',
     );
   }
 

@@ -52,6 +52,7 @@ class _HomeScreenState extends State<HomeScreen> {
   PrayerDay? _today;
   PrayerDay? _tomorrow;
   bool _loading = true;
+  bool _refreshing = false;
   String? _statusMessage;
   DateTime _now = DateTime.now();
   Timer? _timer;
@@ -88,10 +89,21 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
+  /// تحديث يدوي للمواقيت من الشبكة (زرار ↻): يعيد الجلب فورًا
+  /// ويحدّث العرض، مع مؤشر تحميل صغير في الزرار نفسه.
   Future<void> _refresh() async {
-    setState(() => _loading = true);
-    await _timesService.refreshToday();
-    await _load();
+    if (_refreshing) return;
+    setState(() => _refreshing = true);
+    try {
+      await _timesService.refreshToday();
+      await _load();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تم تحديث مواقيت المنصورة')),
+      );
+    } finally {
+      if (mounted) setState(() => _refreshing = false);
+    }
   }
 
   /// الصلاة القادمة: من اليوم، وإلا فجر الغد.
@@ -139,6 +151,23 @@ class _HomeScreenState extends State<HomeScreen> {
         title: const Text('منبه الصلاة'),
         centerTitle: true,
         actions: [
+          _refreshing
+              ? const Padding(
+                  padding: EdgeInsets.all(14),
+                  child: SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      color: Colors.white,
+                      strokeWidth: 2.5,
+                    ),
+                  ),
+                )
+              : IconButton(
+                  icon: const Icon(Icons.refresh),
+                  tooltip: 'تحديث المواقيت',
+                  onPressed: _refresh,
+                ),
           IconButton(
             icon: const Icon(Icons.settings),
             tooltip: 'الإعدادات',
@@ -147,6 +176,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 MaterialPageRoute(
                   builder: (_) => SettingsScreen(
                     settings: _settings,
+                    notifications: _notifications,
                     onChanged: () => setState(() {}),
                   ),
                 ),
@@ -200,7 +230,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     Padding(
                       padding: const EdgeInsets.only(top: 4),
                       child: Text(
-                        'مصدر المواقيت: ${_today!.source} — القاهرة',
+                        'مصدر المواقيت: ${_today!.source} — المنصورة',
                         textAlign: TextAlign.center,
                         style: TextStyle(color: Colors.grey[600], fontSize: 12),
                       ),
@@ -229,6 +259,22 @@ class _HomeScreenState extends State<HomeScreen> {
         Text(
           gregorian,
           style: TextStyle(fontSize: 14, color: Colors.grey[700]),
+        ),
+        const SizedBox(height: 4),
+        const Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.location_on, size: 16, color: _green),
+            SizedBox(width: 2),
+            Text(
+              'المنصورة، مصر',
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: _greenDark,
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 2),
         Text(

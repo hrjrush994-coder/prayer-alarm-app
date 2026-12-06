@@ -1,7 +1,7 @@
 name: prayer_alarm
 description: منبه الصلاة — منبهات متتالية قبل كل صلاة.
 publish_to: 'none'
-version: 1.0.2+3
+version: 1.0.3+4
 
 environment:
   sdk: ^3.5.0
@@ -13,6 +13,7 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   adhan: ^2.0.0+1
+  audioplayers: ^6.4.0
   flutter_local_notifications: ^18.0.1
   hijri: ^3.0.0
   http: ^1.2.2
@@ -32,3 +33,9 @@ flutter_launcher_icons:
 
 flutter:
   uses-material-design: true
+
+  assets:
+    - assets/sounds/alarm.wav
+    - assets/sounds/chime.wav
+    - assets/sounds/beep.wav
+    - assets/sounds/gentle.wav

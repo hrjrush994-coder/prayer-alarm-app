@@ -1,8 +1,6 @@
 import 'dart:async';
 
-import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../models/prayer.dart';
 import '../services/alarm_engine.dart';
@@ -12,8 +10,8 @@ import '../widgets/permission_warning_banner.dart';
 const _green = Color(0xFF0B6B4F);
 const _greenDark = Color(0xFF084E3A);
 
-/// شاشة الإعدادات: عدد المنبهات قبل كل صلاة، صوت المنبه (مع معاينة)،
-/// مدة الغفوة (مقترحة أو يدوية 1–60 دقيقة)، وتجربة المنبه.
+/// شاشة الإعدادات: عدد المنبهات قبل كل صلاة، صوت المنبه (الافتراضي
+/// فقط)، مدة الغفوة (مقترحة أو يدوية 1–60 دقيقة)، وتجربة المنبه.
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({
     super.key,
@@ -34,41 +32,25 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen>
     with WidgetsBindingObserver {
-  final _player = AudioPlayer();
   final _snoozeController = TextEditingController();
   final _snoozeFocus = FocusNode();
-  String? _playingSound;
   String? _snoozeError;
   bool _testing = false;
 
   /// حالة إذن المنبهات (null = لم تُفحص بعد).
   EnginePermissionStatus? _permissionStatus;
 
-  /// سياق صوتي لمعاينة الأصوات بفئة التشغيل (Playback) حتى تُسمع
-  /// حتى والهاتف على الوضع الصامت.
-  static final _previewAudioContext = AudioContext(
-    iOS: AudioContextIOS(
-      category: AVAudioSessionCategory.playback,
-      options: const {AVAudioSessionOptions.mixWithOthers},
-    ),
-  );
-
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _snoozeController.text = '${widget.settings.snoozeMinutes}';
-    _player.onPlayerComplete.listen((_) {
-      if (mounted) setState(() => _playingSound = null);
-    });
-    _player.setAudioContext(_previewAudioContext);
     _refreshPermissionStatus();
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _player.dispose();
     _snoozeController.dispose();
     _snoozeFocus.dispose();
     super.dispose();
@@ -86,41 +68,6 @@ class _SettingsScreenState extends State<SettingsScreen>
     final status = await widget.engine.checkPermissionStatus();
     if (!mounted) return;
     setState(() => _permissionStatus = status);
-  }
-
-  /// معاينة صوت: الضغط على أي صوت يشغّله فورًا قبل اختياره، والضغط
-  /// عليه مرة أخرى أثناء التشغيل يوقفه (مهم لأن صوت الرنين ~29 ثانية).
-  /// الصوت الافتراضي للنظام ليس ملفًا داخل التطبيق، لذلك نشغّل
-  /// صوت تنبيه النظام (قريب منه) بدلًا من الصمت.
-  Future<void> _previewSound(String value) async {
-    if (_playingSound == value) {
-      await _player.stop();
-      if (mounted) setState(() => _playingSound = null);
-      return;
-    }
-    if (value == 'default') {
-      await SystemSound.play(SystemSoundType.alert);
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'هذا صوت تنبيه النظام — قريب من صوت الإشعارات الافتراضي '
-            'للآيفون',
-          ),
-        ),
-      );
-      return;
-    }
-    try {
-      await _player.stop();
-      setState(() => _playingSound = value);
-      await _player.play(
-        AssetSource('sounds/$value.wav'),
-        ctx: _previewAudioContext,
-      );
-    } catch (_) {
-      if (mounted) setState(() => _playingSound = null);
-    }
   }
 
   Future<void> _applySnoozeText() async {
@@ -150,7 +97,7 @@ class _SettingsScreenState extends State<SettingsScreen>
   }
 
   /// تجربة المنبه: عدّ تنازلي 5 ثوانٍ ثم منبه تجريبي حقيقي
-  /// بالصوت المختار وزرّي غفوة/إغلاق.
+  /// بالصوت الافتراضي للآيفون وزرّي غفوة/إغلاق.
   ///
   /// على iOS 26+ المنبه التجريبي منبه نظام حقيقي بشاشة القفل
   /// الكاملة؛ وبدون إذن منبهات لن يظهر أبدًا: إن لم يُطلب الإذن
@@ -253,7 +200,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                     ),
                   ),
                   const Text(
-                    'سيرنّ المنبه التجريبي الآن بالصوت المختار',
+                    'سيرنّ المنبه التجريبي الآن بالصوت الافتراضي للآيفون',
                     textAlign: TextAlign.center,
                   ),
                 ],
@@ -335,31 +282,30 @@ class _SettingsScreenState extends State<SettingsScreen>
           ),
           const SizedBox(height: 4),
           const Text(
-            'اضغط على أي صوت لسماعه قبل اختياره.',
+            'المنبه يرنّ بالصوت الافتراضي للآيفون.',
             style: TextStyle(color: Colors.grey),
           ),
           const SizedBox(height: 8),
-          RadioGroup<String>(
-            groupValue: widget.settings.sound,
-            onChanged: (v) async {
-              if (v == null) return;
-              await widget.settings.setSound(v);
-              setState(() {});
-              widget.onChanged();
-            },
-            child: Column(
-              children: SettingsService.soundOptions.map(_soundRow).toList(),
+          const Card(
+            color: Color(0xFFE6F2EC),
+            child: ListTile(
+              leading: Icon(Icons.volume_up, color: _green),
+              title: Text(
+                'الصوت الافتراضي للآيفون',
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: _greenDark,
+                ),
+              ),
             ),
           ),
           const SizedBox(height: 8),
           Text(
             _permissionStatus?.viaAlarmKit == true
                 ? 'ملاحظة: منبهات النظام ترنّ حتى لو كان زر كتم الصوت '
-                    '(الصامت) مفعّلًا. أصوات المعاينة هنا تُسمع حتى '
-                    'والهاتف صامت.'
+                    '(الصامت) مفعّلًا.'
                 : 'ملاحظة: إذا كان زر كتم الصوت (الصامت) مفعّلًا، فلن تسمع '
-                    'صوت الإشعارات — أغلقه حتى يرنّ المنبه. أصوات المعاينة هنا '
-                    'تُسمع حتى والهاتف صامت.',
+                    'صوت الإشعارات — أغلقه حتى يرنّ المنبه.',
             style: const TextStyle(color: Colors.grey, fontSize: 13),
           ),
           const SizedBox(height: 24),
@@ -463,7 +409,7 @@ class _SettingsScreenState extends State<SettingsScreen>
           const SizedBox(height: 4),
           const Text(
             'جرّب بنفسك: عدّ تنازلي 5 ثوانٍ ثم يرنّ منبه تجريبي حقيقي '
-            'بالصوت المختار، مع زرّي غفوة وإغلاق، للتأكد أن المنبهات '
+            'بالصوت الافتراضي للآيفون، مع زرّي غفوة وإغلاق، للتأكد أن المنبهات '
             'تعمل قبل وقت الصلاة.',
             style: TextStyle(color: Colors.grey),
           ),
@@ -510,34 +456,6 @@ class _SettingsScreenState extends State<SettingsScreen>
             style: const TextStyle(color: Colors.grey, fontSize: 13),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _soundRow((String, String) option) {
-    final (value, label) = option;
-    final selected = widget.settings.sound == value;
-    final playing = _playingSound == value;
-    return Card(
-      color: selected ? const Color(0xFFE6F2EC) : null,
-      child: ListTile(
-        leading: Icon(
-          playing ? Icons.volume_up : Icons.play_circle_outline,
-          color: _green,
-        ),
-        title: Text(
-          label,
-          style: TextStyle(
-            fontWeight: selected ? FontWeight.bold : FontWeight.normal,
-            color: _greenDark,
-          ),
-        ),
-        subtitle: playing ? const Text('يُشغَّل الآن…') : null,
-        trailing: Radio<String>(
-          value: value,
-          activeColor: _green,
-        ),
-        onTap: () => _previewSound(value),
       ),
     );
   }

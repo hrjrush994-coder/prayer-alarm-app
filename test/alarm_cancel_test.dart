@@ -1,9 +1,78 @@
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:prayer_alarm/models/prayer.dart';
 import 'package:prayer_alarm/services/notification_service.dart';
 import 'package:prayer_alarm/services/settings_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  group('Dismiss also cancels AlarmKit alarms (v1.0.4 bug)', () {
+    test('dismiss on a notification removes the remaining AlarmKit '
+        'UUIDs for that prayer today from the registry', () async {
+      // خلل v1.0.4: زر "إغلاق" على إشعار كان يلغي الأرقام فقط،
+      // فتبقى منبهات النظام (UUID) لنفس الصلاة ترنّ في الدقائق التالية.
+      SharedPreferences.setMockInitialValues({});
+      final now = DateTime.now();
+      final todayKey =
+          '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+      final tomorrow = now.add(const Duration(days: 1));
+      final tomorrowKey =
+          '${tomorrow.year}-${tomorrow.month.toString().padLeft(2, '0')}-${tomorrow.day.toString().padLeft(2, '0')}';
+      const uuidToday1 = '6b1f4c1e-0a7d-4f43-9a51-5d9f0c8e2a10';
+      const uuidToday2 = '7c2f4c1e-0a7d-4f43-9a51-5d9f0c8e2a11';
+      const uuidTomorrow = '8d3f4c1e-0a7d-4f43-9a51-5d9f0c8e2a12';
+      final notifications = NotificationService();
+      await notifications.writeRegistry([
+        ScheduledAlarmRecord(
+          id: uuidToday1,
+          prayerKey: 'dhuhr',
+          date: todayKey,
+          alarmTime: now.add(const Duration(minutes: 2)),
+        ),
+        ScheduledAlarmRecord(
+          id: uuidToday2,
+          prayerKey: 'dhuhr',
+          date: todayKey,
+          alarmTime: now.add(const Duration(minutes: 3)),
+        ),
+        ScheduledAlarmRecord(
+          id: '5',
+          prayerKey: 'dhuhr',
+          date: todayKey,
+          alarmTime: now.add(const Duration(minutes: 4)),
+        ),
+        ScheduledAlarmRecord(
+          id: uuidTomorrow,
+          prayerKey: 'dhuhr',
+          date: tomorrowKey,
+          alarmTime: now.add(const Duration(days: 1)),
+        ),
+        ScheduledAlarmRecord(
+          id: '9',
+          prayerKey: 'asr',
+          date: todayKey,
+          alarmTime: now.add(const Duration(minutes: 2)),
+        ),
+      ]);
+      final plugin = FlutterLocalNotificationsPlugin();
+      final cancelled = await NotificationService.cancelRemainingWith(
+        plugin,
+        'alarm|dhuhr|5|$todayKey',
+      );
+      // منبهان نظام + إشعار واحد متبقٍ للظهر اليوم أُلغيت.
+      expect(cancelled, 3);
+      final remaining = await notifications.readRegistry();
+      // الظهر غدًا والعصر اليوم فقط تبقى.
+      expect(remaining.length, 2);
+      expect(
+        remaining.map((r) => r.id).toSet(),
+        {uuidTomorrow, '9'},
+      );
+    });
+  });
+
   group('Dismiss cancels remaining alarms of the same prayer, today only',
       () {
     /// سجل منبهات مجدولة لليوم وغدًا:

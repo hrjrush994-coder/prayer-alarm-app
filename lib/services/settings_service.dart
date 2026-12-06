@@ -8,9 +8,10 @@ import '../models/prayer.dart';
 ///   حتى وقت الصلاة. ملاحظة: iOS يسمح بحد أقصى 64 إشعارًا معلّقًا،
 ///   فمع 20 منبهًا لكل صلاة تُجدول منبهات اليوم أولًا ثم الغد بما
 ///   يتبقى من أماكن.
-/// - صوت المنبه: اسم ملف الصوت بدون الامتداد ('alarm'، 'chime'،
-///   'beep'، 'gentle') أو 'default' للصوت الافتراضي للآيفون.
-///   كل صوت مخصص مرفق بالتطبيق كملف ‎.wav في حزمة iOS.
+/// - صوت المنبه: الصوت الافتراضي للآيفون فقط منذ v1.0.5 — الأصوات
+///   المخصصة السابقة ('alarm'، 'chime'، 'beep'، 'gentle') أُزيلت
+///   بناءً على طلب يوسف، وأي اختيار قديم محفوظ يُهاجَر إلى
+///   الافتراضي عند التحميل.
 /// - مدة الغفوة بالدقائق (1–60، الافتراضي 5).
 class SettingsService {
   static const _defaultCount = 5;
@@ -20,26 +21,19 @@ class SettingsService {
   static const minSnoozeMinutes = 1;
   static const maxSnoozeMinutes = 60;
 
-  /// الأصوات المتاحة: (القيمة المخزنة، الاسم المعروض).
+  /// الصوت الوحيد المتاح: الصوت الافتراضي لنظام iOS.
   /// 'default' تعني الصوت الافتراضي لنظام iOS.
   static const List<(String, String)> soundOptions = [
-    ('alarm', 'صوت منبه مخصص'),
-    ('chime', 'نغمة هادئة'),
-    ('beep', 'رنين متقطع'),
-    ('gentle', 'جرس ناعم'),
     ('default', 'الصوت الافتراضي للآيفون'),
   ];
 
-  /// اسم ملف صوت الإشعار في حزمة iOS، أو null للصوت الافتراضي.
-  static String? notificationSoundFile(String sound) =>
-      sound == 'default' ? null : '$sound.wav';
+  /// اسم ملف صوت الإشعار في حزمة iOS — دائمًا null (الصوت
+  /// الافتراضي)؛ لا أصوات مخصصة منذ v1.0.5.
+  static String? notificationSoundFile(String sound) => null;
 
-  /// اسم صوت منبه النظام (AlarmKit)، أو null للصوت الافتراضي.
-  /// AlarmKit يأخذ اسم الملف بدون الامتداد (على طريقة جلسة WWDC25:
-  /// AlertSound.named("Chime"))، والملف ‎.wav موجود في جذر حزمة
-  /// التطبيق وأقصر من 30 ثانية.
-  static String? alarmKitSoundName(String sound) =>
-      sound == 'default' ? null : sound;
+  /// اسم صوت منبه النظام (AlarmKit) — دائمًا null (الصوت
+  /// الافتراضي)؛ لا أصوات مخصصة منذ v1.0.5.
+  static String? alarmKitSoundName(String sound) => null;
 
   /// تحليل مدة غفوة يكتبها المستخدم: عدد صحيح بين 1 و60 دقيقة،
   /// أو null إذا كانت غير صالحة.
@@ -61,7 +55,7 @@ class SettingsService {
 
   Map<Prayer, bool> enabled = {for (final p in Prayer.values) p: true};
   Map<Prayer, int> counts = {for (final p in Prayer.values) p: _defaultCount};
-  String sound = 'alarm';
+  String sound = 'default';
   int snoozeMinutes = _defaultSnoozeMinutes;
 
   Future<void> load() async {
@@ -70,7 +64,14 @@ class SettingsService {
       enabled[p] = prefs.getBool('enabled_${p.key}') ?? true;
       counts[p] = clampCount(prefs.getInt('count_${p.key}') ?? _defaultCount);
     }
-    sound = prefs.getString('sound') ?? 'alarm';
+    // الأصوات المخصصة أُزيلت في v1.0.5: أي اختيار قديم محفوظ
+    // ('alarm'/'chime'/'beep'/'gentle') يُهاجَر إلى الصوت الافتراضي
+    // ويُحفظ المهاجَر حتى لا يُعاد قراءته.
+    final storedSound = prefs.getString('sound');
+    sound = 'default';
+    if (storedSound != null && storedSound != 'default') {
+      await prefs.setString('sound', 'default');
+    }
     snoozeMinutes =
         (prefs.getInt('snooze_minutes') ?? _defaultSnoozeMinutes).clamp(
       minSnoozeMinutes,

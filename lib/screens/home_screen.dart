@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:alarm_kit/alarm_kit.dart';
 import 'package:flutter/material.dart';
 
 import '../models/prayer.dart';
@@ -67,6 +68,13 @@ class _HomeScreenState extends State<HomeScreen>
   /// هل يدعم الجهاز منبهات النظام (iOS 26+)؟ null = لم يُفحص بعد.
   bool? _alarmKitAvailable;
 
+  /// اشتراك بث منبهات النظام لعرض شاشة رنين داخل التطبيق.
+  StreamSubscription<List<Alarm>>? _alarmUpdatesSub;
+
+  /// معرّف المنبه الذي تعرض شاشة الرنين له الآن (null = لا شاشة).
+  String? _ringingAlarmId;
+  bool _ringingDialogShown = false;
+
   @override
   void initState() {
     super.initState();
@@ -78,13 +86,117 @@ class _HomeScreenState extends State<HomeScreen>
     // بعد تحميل المواقيت: إن لم يُطلب إذن المنبهات من قبل،
     // نشرح للمستخدم ونطلبه — بدونه لن يرنّ أي منبه.
     _load().then((_) => _checkPermissionOnFirstLaunch());
+    // شاشة رنين داخل التطبيق: عندما يرنّ منبه والتطبيق مفتوح،
+    // iOS لا يعرض شاشة القفل الكاملة (بانر فقط)، فنعرض نحن شاشة
+    // رنين بزرّي إيقاف وغفوة.
+    _alarmUpdatesSub = _engine.alarmUpdates.listen(
+      _onAlarmUpdates,
+      onError: (_) {},
+    );
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _alarmUpdatesSub?.cancel();
     _timer?.cancel();
     super.dispose();
+  }
+
+  /// عند رنين منبه نظام والتطبيق مفتوح نعرض شاشة رنين داخلية؛
+  /// وعند توقفه (من أي سطح: شاشة القفل أو Live Activity أو هنا)
+  /// نغلقها. سطح الإيقاف الثالث بعد زر منبه النظام نفسه وزر
+  /// Live Activity — مهم لأن شاشة القفل الكاملة تختفي نهائيًا
+  /// إن فتح المستخدم الهاتف بدل ضغط "إيقاف".
+  Future<void> _onAlarmUpdates(List<Alarm> alarms) async {
+    if (!mounted) return;
+    Alarm? ringing;
+    for (final alarm in alarms) {
+      if (alarm.state == AlarmState.alerting) {
+        ringing = alarm;
+        break;
+      }
+    }
+    if (ringing == null) {
+      if (_ringingDialogShown) _dismissRingingDialog();
+      return;
+    }
+    if (_ringingAlarmId == ringing.id) return;
+    if (_ringingDialogShown) _dismissRingingDialog();
+    final record = await _engine.recordForAlarmId(ringing.id);
+    if (!mounted) return;
+    // ربما توقف المنبه أثناء قراءة السجل.
+    if (_ringingAlarmId == ringing.id) return;
+    _ringingAlarmId = ringing.id;
+    Prayer? prayer;
+    if (record != null) {
+      for (final p in Prayer.values) {
+        if (p.key == record.prayerKey) prayer = p;
+      }
+    }
+    final title = record?.prayerKey == 'test'
+        ? 'منبه تجريبي'
+        : (prayer == null ? 'منبه الصلاة' : 'صلاة ${prayer.arabicName}');
+    _showRingingDialog(ringing.id, title);
+  }
+
+  void _showRingingDialog(String alarmId, String title) {
+    _ringingDialogShown = true;
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => PopScope(
+        canPop: false,
+        child: AlertDialog(
+          title: Text(title, textAlign: TextAlign.center),
+          content: const Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.alarm, size: 64, color: _green),
+              SizedBox(height: 12),
+              Text('المنبه يرنّ الآن', textAlign: TextAlign.center),
+            ],
+          ),
+          actionsAlignment: MainAxisAlignment.center,
+          actions: [
+            ElevatedButton(
+              onPressed: () async {
+                await _engine.stopRingingAlarm(alarmId);
+                _dismissRingingDialog();
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.red,
+                foregroundColor: Colors.white,
+              ),
+              child: const Text('إيقاف'),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                await _engine.snoozeRingingAlarm(alarmId);
+                _dismissRingingDialog();
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: _green,
+                foregroundColor: Colors.white,
+              ),
+              child: const Text('غفوة'),
+            ),
+          ],
+        ),
+      ),
+    ).then((_) {
+      _ringingDialogShown = false;
+      if (_ringingAlarmId == alarmId) _ringingAlarmId = null;
+    });
+  }
+
+  void _dismissRingingDialog() {
+    if (!_ringingDialogShown) return;
+    _ringingDialogShown = false;
+    _ringingAlarmId = null;
+    if (mounted) {
+      Navigator.of(context, rootNavigator: true).pop();
+    }
   }
 
   /// عند العودة للتطبيق (مثلًا بعد تفعيل المنبهات من إعدادات

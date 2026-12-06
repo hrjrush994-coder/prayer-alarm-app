@@ -1,4 +1,3 @@
-import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:hijri/hijri_calendar.dart';
@@ -27,17 +26,6 @@ Future<void> main() async {
   final notifications = NotificationService();
   await notifications.init(
     onForegroundAction: notifications.handleForegroundAction,
-  );
-
-  // معاينات الأصوات تُسمع حتى والهاتف على الوضع الصامت:
-  // فئة التشغيل (Playback) لا يحجبها زر كتم الصوت.
-  await AudioPlayer.global.setAudioContext(
-    AudioContext(
-      iOS: AudioContextIOS(
-        category: AVAudioSessionCategory.playback,
-        options: const {AVAudioSessionOptions.mixWithOthers},
-      ),
-    ),
   );
 
   runApp(const PrayerAlarmApp());

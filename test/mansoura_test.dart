@@ -91,13 +91,9 @@ void main() {
       expect(SettingsService.isValidSnoozeMinutes(61), isFalse);
     });
 
-    test('notification sound file names', () {
-      expect(SettingsService.notificationSoundFile('alarm'), 'alarm.wav');
-      expect(SettingsService.notificationSoundFile('chime'), 'chime.wav');
-      expect(SettingsService.notificationSoundFile('beep'), 'beep.wav');
-      expect(SettingsService.notificationSoundFile('gentle'), 'gentle.wav');
+    test('notification sound is always the system default', () {
       expect(SettingsService.notificationSoundFile('default'), isNull);
-      expect(SettingsService.soundOptions.length, 5);
+      expect(SettingsService.soundOptions.length, 1);
     });
   });
 }

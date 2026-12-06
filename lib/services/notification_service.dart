@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:alarm_kit/alarm_kit.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -189,7 +190,7 @@ class NotificationService {
     if (response.actionId != actionSnooze) return;
     final parts = payload.split('|');
     final prefs = await SharedPreferences.getInstance();
-    final sound = prefs.getString('sound') ?? 'alarm';
+    final sound = prefs.getString('sound') ?? 'default';
     final snoozeMinutes = prefs.getInt('snooze_minutes') ?? 5;
     if (parts.isNotEmpty && parts[0] == 'alarm' && parts.length >= 4) {
       await scheduleSnoozeWith(
@@ -443,7 +444,7 @@ class NotificationService {
     required String prayerKey,
     required String date,
     required int minutes,
-    String sound = 'alarm',
+    String sound = 'default',
   }) =>
       scheduleSnoozeWith(
         _plugin,
@@ -461,7 +462,7 @@ class NotificationService {
     required String prayerKey,
     required String date,
     required int minutes,
-    String sound = 'alarm',
+    String sound = 'default',
   }) async {
     await plugin.zonedSchedule(
       snoozeNotificationId,
@@ -530,16 +531,37 @@ class NotificationService {
       date: date,
       now: DateTime.now(),
     );
-    for (final id in ids) {
-      final numeric = int.tryParse(id);
-      if (numeric != null) {
-        await plugin.cancel(numeric);
-      }
-    }
+    // إلغاء عبر المسارين معًا (انظر _cancelIds): الأرقام إشعارات،
+    // وUUID منبهات نظام. هذا هو إصلاح خلل v1.0.4 — زر "إغلاق" كان
+    // يلغي الأرقام فقط فتبقى منبهات النظام لنفس الصلاة ترنّ.
+    await _cancelIds(plugin, ids);
     if (ids.isNotEmpty) {
       await _writeRegistry(prefs, registryAfterCancel(registry, ids));
     }
     return ids.length;
+  }
+
+  /// إلغاء معرّفات عبر المسار الصحيح لكل منها: أرقام عبر الإشعارات،
+  /// وUUID عبر AlarmKit. أي فشل في مسار (مثلًا AlarmKit غير متاح
+  /// في isolate الخلفية) يُتجاهل بهدوء — المسار الآخر يكمل،
+  /// ومنبهات النظام يوقفها أيضًا intent "إيقاف" في Swift وشاشة
+  /// الرنين داخل التطبيق.
+  static Future<void> _cancelIds(
+    FlutterLocalNotificationsPlugin plugin,
+    List<String> ids,
+  ) async {
+    for (final id in ids) {
+      final numeric = int.tryParse(id);
+      if (numeric != null) {
+        try {
+          await plugin.cancel(numeric);
+        } catch (_) {}
+      } else {
+        try {
+          await AlarmKit.instance.cancel(id);
+        } catch (_) {}
+      }
+    }
   }
 
   /// المنطق الخالص المشترك لمساري الإلغاء — دالة واحدة يستخدمها
@@ -621,12 +643,7 @@ class NotificationService {
       prayerKey: prayer.key,
       now: DateTime.now(),
     );
-    for (final id in ids) {
-      final numeric = int.tryParse(id);
-      if (numeric != null) {
-        await _plugin.cancel(numeric);
-      }
-    }
+    await _cancelIds(_plugin, ids);
     if (ids.isNotEmpty) {
       await _writeRegistry(prefs, registryAfterCancel(registry, ids));
     }

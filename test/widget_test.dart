@@ -23,7 +23,12 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
     }
     expect(find.text('منبه الصلاة'), findsWidgets);
-    expect(find.text('الصلاة القادمة'), findsOneWidget);
+    // بعد العشاء تكون الصلاة القادمة فجر الغد فيتغير العنوان.
+    expect(
+      find.text('الصلاة القادمة').evaluate().length +
+          find.text('الصلاة القادمة (غدًا)').evaluate().length,
+      1,
+    );
     expect(find.text('ظبط منبهات النهاردة'), findsOneWidget);
     expect(find.text('الفجر'), findsWidgets);
     expect(find.text('الظهر'), findsWidgets);

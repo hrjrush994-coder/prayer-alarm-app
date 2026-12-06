@@ -140,10 +140,16 @@ class AlarmEngine {
   /// على مسار النظام لا حدّ 64 منبهًا، فتُجدول منبهات اليوم والغد
   /// كلها؛ وإن وصل النظام لحدّه الأقصى غير المعلن لمنبه ما، يُجدول
   /// ذلك المنبه كإشعار احتياطي بدل إسقاطه.
+  ///
+  /// تنظيف كامل أولًا (إصلاح تكرار v1.0.4): تُلغى كل منبهات النظام
+  /// وكل الإشعارات قبل الجدولة من أي مسار، فلا يبقى منبه يتيم من
+  /// جدولة سابقة أو من تبديل مسار (مثل ترقية v1.0.3 ← v1.0.4) ليظهر
+  /// مع المنبه الجديد في نفس الدقيقة — منبه واحد لكل دقيقة فقط.
   Future<ScheduleResult> scheduleAlarms(
     List<PrayerDay> days,
     SettingsService settings,
   ) async {
+    await _cancelEverything();
     if (await isAlarmKitAvailable) {
       final auth = await _kit.authorizationState();
       if (auth == AlarmAuthorization.authorized) {
@@ -153,16 +159,27 @@ class AlarmEngine {
     return notifications.scheduleAlarms(days, settings);
   }
 
+  /// إلغاء كل شيء مجدول على المسارين: كل منبهات النظام الموجودة
+  /// فعلًا في النظام (حتى اليتيمة غير المسجلة) + كل الإشعارات +
+  /// السجل. تُتجاهل الأخطاء الفردية بهدوء.
+  Future<void> _cancelEverything() async {
+    if (await isAlarmKitAvailable) {
+      try {
+        final alarms = await _kit.alarms();
+        for (final alarm in alarms) {
+          try {
+            await _kit.cancel(alarm.id);
+          } catch (_) {}
+        }
+      } catch (_) {}
+    }
+    await notifications.cancelAll();
+  }
+
   Future<ScheduleResult> _scheduleViaAlarmKit(
     List<PrayerDay> days,
     SettingsService settings,
   ) async {
-    // إلغاء كل المنبهات القديمة أولًا (منبهات نظام + إشعارات
-    // بديلة) حتى لا تتكرر المنبهات عند إعادة الجدولة.
-    final oldRegistry = await notifications.readRegistry();
-    await _cancelIds(oldRegistry.map((r) => r.id).toList());
-    await notifications.writeRegistry([]);
-
     final now = DateTime.now();
     final todayKey = _dateKey(now);
     final registry = <ScheduledAlarmRecord>[];
@@ -220,6 +237,10 @@ class AlarmEngine {
               rethrow;
             }
           }
+          // كتابة تدريجية للسجل بعد كل منبه: إن انقطعت الجدولة في
+          // المنتصف (مثلًا تعطل التطبيق) لا يبقى منبه مجدول في
+          // النظام خارج السجل، فيتعذر إلغاؤه لاحقًا بزر "إيقاف".
+          await notifications.writeRegistry(registry);
           if (isToday) {
             scheduledToday++;
           } else {
@@ -228,7 +249,6 @@ class AlarmEngine {
         }
       }
     }
-    await notifications.writeRegistry(registry);
     return ScheduleResult(
       scheduledToday: scheduledToday,
       scheduledTomorrow: scheduledTomorrow,
@@ -397,6 +417,49 @@ class AlarmEngine {
       }
     }
     await notifications.scheduleTestAlarm(settings, delay: delay);
+  }
+
+  /// بث تحديثات منبهات النظام — يتيح للواجهة عرض شاشة رنين داخل
+  /// التطبيق عندما يرنّ منبه والتطبيق مفتوح (الحالة الوحيدة التي
+  /// لا يعرض فيها iOS شاشة القفل الكاملة: الهاتف مفتوح ويُستخدم
+  /// تطبيق آخر، فيظهر تنبيه النظام كبانر فقط).
+  Stream<List<Alarm>> get alarmUpdates => _kit.alarmUpdates;
+
+  /// سجل المنبه المجدول بمعرّفه (لمعرفة صلاته وتاريخه من شاشة الرنين).
+  Future<ScheduledAlarmRecord?> recordForAlarmId(String id) async {
+    final registry = await notifications.readRegistry();
+    for (final record in registry) {
+      if (record.id == id) return record;
+    }
+    return null;
+  }
+
+  /// إيقاف منبه يرنّ الآن + إلغاء باقي منبهات نفس الصلاة في نفس
+  /// اليوم (زر "إيقاف" في شاشة الرنين داخل التطبيق).
+  Future<void> stopRingingAlarm(String alarmId) async {
+    try {
+      await _kit.stop(alarmId);
+    } catch (_) {}
+    final record = await recordForAlarmId(alarmId);
+    if (record == null) return;
+    final prayer = _prayerForKey(record.prayerKey);
+    if (prayer != null) {
+      await cancelRemainingForPrayerToday(prayer, record.date);
+    }
+  }
+
+  /// غفوة لمنبه يرنّ الآن (زر "غفوة" في شاشة الرنين داخل التطبيق).
+  Future<void> snoozeRingingAlarm(String alarmId) async {
+    try {
+      await _kit.countdown(alarmId);
+    } catch (_) {}
+  }
+
+  static Prayer? _prayerForKey(String key) {
+    for (final prayer in Prayer.values) {
+      if (prayer.key == key) return prayer;
+    }
+    return null; // 'test' مثلًا — ليس صلاة، لا باقي منبهات له.
   }
 
   static String _dateKey(DateTime d) =>

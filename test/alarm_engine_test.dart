@@ -25,10 +25,6 @@ class FakeAlarmKitHostApi extends AlarmKitHostApi {
   /// ألقِ خطأ حدّ أقصى عند جدولة هذه المعرّفات.
   final Set<String> maxLimitIds = {};
 
-  /// ألقِ خطأ فشل مرة واحدة عند أول جدولة بصوت مسمّى.
-  bool failFirstNamedSound = false;
-  int soundFailures = 0;
-
   @override
   Future<bool> isSupported() async => supported;
 
@@ -45,11 +41,6 @@ class FakeAlarmKitHostApi extends AlarmKitHostApi {
   Future<AlarmMessage> schedule(ConfigurationMessage configuration) async {
     if (maxLimitIds.contains(configuration.id)) {
       throw PlatformException(code: 'maximumLimitReached');
-    }
-    if (failFirstNamedSound && configuration.sound != null) {
-      soundFailures++;
-      failFirstNamedSound = false;
-      throw PlatformException(code: 'failed', message: 'no such sound');
     }
     scheduled.add(configuration);
     return AlarmMessage(
@@ -106,7 +97,7 @@ void main() {
       kit: AlarmKit(api: fakeApi, isIOS: true),
     );
     settings = SettingsService()
-      ..sound = 'alarm'
+      ..sound = 'default'
       ..snoozeMinutes = 5;
     for (final p in Prayer.values) {
       settings.enabled[p] = false;
@@ -179,7 +170,7 @@ void main() {
         );
         expect(config.schedule?.fixedMillis,
             expectedTimes[i].millisecondsSinceEpoch);
-        expect(config.sound, 'alarm');
+        expect(config.sound, isNull); // الصوت الافتراضي للنظام فقط.
         expect(config.postAlert, 300.0);
         expect(config.stopIntent, 'stop:dhuhr:${_dateKey(now)}');
         expect(config.metadataKind, 'dhuhr');
@@ -239,14 +230,13 @@ void main() {
       );
     });
 
-    test('named-sound failure retries with the default sound', () async {
+    test('scheduled alarms use the system default sound', () async {
       final now = DateTime.now();
       settings.enabled[Prayer.dhuhr] = true;
       settings.counts[Prayer.dhuhr] = 1;
-      fakeApi.failFirstNamedSound = true;
       await engine.scheduleAlarms([dayAt(now, dhuhrOffsetHours: 2)], settings);
-      expect(fakeApi.soundFailures, 1);
       expect(fakeApi.scheduled.length, 1);
+      // null = صوت النظام الافتراضي؛ لا أصوات مخصصة منذ v1.0.5.
       expect(fakeApi.scheduled.single.sound, isNull);
     });
 
@@ -292,7 +282,7 @@ void main() {
       );
       expect(at.difference(before).inSeconds, inInclusiveRange(4, 6));
       expect(config.presentation.alert.title, 'منبه تجريبي');
-      expect(config.sound, 'alarm');
+      expect(config.sound, isNull); // الصوت الافتراضي للنظام فقط.
       expect(config.postAlert, 300.0);
       expect(config.stopIntent, 'stop:test:${_dateKey(before)}');
       final registry = await notifications.readRegistry();
@@ -332,34 +322,163 @@ void main() {
       expect(registry.every((r) => r.prayerKey == 'asr'), isTrue);
     });
 
-    test('cancelRemainingForPrayerToday cancels that prayer today '
-        'only', () async {
+    test('stop after the first pre-alarm cancels the remaining ones '
+        'for that prayer today only (v1.0.4 bug)', () async {
+      // سيناريو يوسف: العشاء 5 منبهات؛ الأول رنّ وضغط "إيقاف"،
+      // فالباقي (بعد دقيقة وما بعدها) يجب ألا يرنّ — وغدًا تعود كلها،
+      // والصلوات الأخرى لا تُمسّ.
       final now = DateTime.now();
-      await scheduleTwoDays();
       final todayKey = _dateKey(now);
-      final todayDhuhrIds = fakeApi.scheduled
-          .where(
-            (c) =>
-                c.metadataKind == 'dhuhr' &&
-                c.stopIntent == 'stop:dhuhr:$todayKey',
-          )
-          .map((c) => c.id)
-          .toList();
-      final cancelled =
-          await engine.cancelRemainingForPrayerToday(Prayer.dhuhr, todayKey);
-      expect(cancelled, 2);
-      expect(fakeApi.cancelled.toSet(), todayDhuhrIds.toSet());
-      final registry = await notifications.readRegistry();
-      // منبهات الظهر غدًا (2) + العصر اليوم وغدًا (2) تبقى.
-      expect(registry.length, 4);
+      final tomorrowKey = _dateKey(now.add(const Duration(days: 1)));
+      final ishaTime = now.add(const Duration(hours: 2));
+      final ishaToday = List.generate(
+        5,
+        (i) => ishaTime.subtract(Duration(minutes: 5 - i)),
+      );
+      // الأول حان وقته (رنّ)، والـ 4 الباقية في المستقبل.
+      final pastTime = now.subtract(const Duration(minutes: 1));
+      final pastFirst = ScheduledAlarmRecord(
+        id: engine.alarmIdFor('isha', todayKey, pastTime),
+        prayerKey: 'isha',
+        date: todayKey,
+        alarmTime: pastTime,
+      );
+      final futureToday = ishaToday.sublist(1).map(
+            (t) => ScheduledAlarmRecord(
+              id: engine.alarmIdFor('isha', todayKey, t),
+              prayerKey: 'isha',
+              date: todayKey,
+              alarmTime: t,
+            ),
+          );
+      final tomorrow = List.generate(
+        5,
+        (i) => ScheduledAlarmRecord(
+          id: engine.alarmIdFor(
+            'isha',
+            tomorrowKey,
+            ishaTime.add(const Duration(days: 1)).subtract(Duration(minutes: 5 - i)),
+          ),
+          prayerKey: 'isha',
+          date: tomorrowKey,
+          alarmTime: ishaTime
+              .add(const Duration(days: 1))
+              .subtract(Duration(minutes: 5 - i)),
+        ),
+      );
+      final dhuhrToday = [
+        ScheduledAlarmRecord(
+          id: engine.alarmIdFor(
+            'dhuhr',
+            todayKey,
+            now.add(const Duration(hours: 1)),
+          ),
+          prayerKey: 'dhuhr',
+          date: todayKey,
+          alarmTime: now.add(const Duration(hours: 1)),
+        ),
+      ];
+      await notifications.writeRegistry([
+        pastFirst,
+        ...futureToday,
+        ...tomorrow,
+        ...dhuhrToday,
+      ]);
+      final cancelled = await engine.cancelRemainingForPrayerToday(
+        Prayer.isha,
+        todayKey,
+      );
+      // الـ 4 المتبقية اليوم فقط أُلغيت.
+      expect(cancelled, 4);
       expect(
-        registry.where((r) => r.prayerKey == 'dhuhr').length,
-        2,
+        fakeApi.cancelled.toSet(),
+        futureToday.map((r) => r.id).toSet(),
+      );
+      final registry = await notifications.readRegistry();
+      // صفر منبهات متبقية للعشاء اليوم (الماضي وحده بقي كسجل منتهٍ).
+      expect(
+        registry
+            .where((r) => r.prayerKey == 'isha' && r.date == todayKey)
+            .length,
+        1,
       );
       expect(
         registry
-            .where((r) => r.prayerKey == 'dhuhr')
-            .every((r) => r.date != todayKey),
+            .where(
+              (r) =>
+                  r.prayerKey == 'isha' &&
+                  r.date == todayKey &&
+                  r.alarmTime.isAfter(now),
+            )
+            .length,
+        0,
+      );
+      // العشاء غدًا كاملة (5)، والظهر اليوم لم يُمسّ.
+      expect(
+        registry
+            .where((r) => r.prayerKey == 'isha' && r.date == tomorrowKey)
+            .length,
+        5,
+      );
+      expect(
+        registry.where((r) => r.prayerKey == 'dhuhr').length,
+        1,
+      );
+    });
+  });
+
+  group('One alert per alarm minute (dedup, v1.0.5)', () {
+    test('revoking AlarmKit authorization falls back to notifications '
+        'without duplicates', () async {
+      final now = DateTime.now();
+      settings.enabled[Prayer.dhuhr] = true;
+      settings.counts[Prayer.dhuhr] = 2;
+      await engine.scheduleAlarms([dayAt(now, dhuhrOffsetHours: 2)], settings);
+      expect(fakeApi.scheduled.length, 2);
+      final kitIds = fakeApi.scheduled.map((c) => c.id).toList();
+      // سحب إذن المنبهات: الجدولة التالية تتحول للإشعارات.
+      fakeApi.authState = AuthorizationMessage.denied;
+      notificationCalls.clear();
+      await engine.scheduleAlarms([dayAt(now, dhuhrOffsetHours: 2)], settings);
+      // منبهات النظام القديمة أُلغيت — لا ترنّ مع الإشعارات.
+      expect(fakeApi.cancelled.toSet(), kitIds.toSet());
+      expect(
+        notificationCalls.where((c) => c.method == 'zonedSchedule').length,
+        2,
+      );
+      final registry = await notifications.readRegistry();
+      expect(registry.length, 2);
+      expect(
+        registry.every((r) => !AlarmEngine.isAlarmKitId(r.id)),
+        isTrue,
+      );
+    });
+
+    test('switching from notifications to AlarmKit cancels the '
+        'notifications', () async {
+      fakeApi.supported = false;
+      final now = DateTime.now();
+      settings.enabled[Prayer.dhuhr] = true;
+      settings.counts[Prayer.dhuhr] = 2;
+      await engine.scheduleAlarms([dayAt(now, dhuhrOffsetHours: 2)], settings);
+      expect(
+        notificationCalls.where((c) => c.method == 'zonedSchedule').length,
+        2,
+      );
+      // الترقية لمسار النظام: الإشعارات القديمة يجب أن تُلغى.
+      fakeApi.supported = true;
+      engine = AlarmEngine(
+        notifications: notifications,
+        kit: AlarmKit(api: fakeApi, isIOS: true),
+      );
+      notificationCalls.clear();
+      await engine.scheduleAlarms([dayAt(now, dhuhrOffsetHours: 2)], settings);
+      expect(notificationCalls.any((c) => c.method == 'cancelAll'), isTrue);
+      expect(fakeApi.scheduled.length, 2);
+      final registry = await notifications.readRegistry();
+      expect(registry.length, 2);
+      expect(
+        registry.every((r) => AlarmEngine.isAlarmKitId(r.id)),
         isTrue,
       );
     });

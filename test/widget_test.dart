@@ -18,22 +18,22 @@ void main() {
     // انتظر تحميل المواقيت (الحساب المحلي يعمل بدون شبكة في الاختبار).
     // لا نستخدم pumpAndSettle لأن عدّاد الثانية يجعل الإطارات مستمرة.
     for (var i = 0;
-        i < 20 && find.text('ظبط منبهات النهاردة').evaluate().isEmpty;
+        i < 20 && find.text("Set Today's Alarms").evaluate().isEmpty;
         i++) {
       await tester.pump(const Duration(milliseconds: 500));
     }
-    expect(find.text('منبه الصلاة'), findsWidgets);
+    expect(find.text('Prayer Alarm'), findsWidgets);
     // بعد العشاء تكون الصلاة القادمة فجر الغد فيتغير العنوان.
     expect(
-      find.text('الصلاة القادمة').evaluate().length +
-          find.text('الصلاة القادمة (غدًا)').evaluate().length,
+      find.text('Next Prayer').evaluate().length +
+          find.text('Next Prayer (tomorrow)').evaluate().length,
       1,
     );
-    expect(find.text('ظبط منبهات النهاردة'), findsOneWidget);
-    expect(find.text('الفجر'), findsWidgets);
-    expect(find.text('الظهر'), findsWidgets);
-    expect(find.text('العصر'), findsWidgets);
-    expect(find.text('المغرب'), findsWidgets);
-    expect(find.text('العشاء'), findsWidgets);
+    expect(find.text("Set Today's Alarms"), findsOneWidget);
+    expect(find.text('Fajr'), findsWidgets);
+    expect(find.text('Dhuhr'), findsWidgets);
+    expect(find.text('Asr'), findsWidgets);
+    expect(find.text('Maghrib'), findsWidgets);
+    expect(find.text('Isha'), findsWidgets);
   });
 }

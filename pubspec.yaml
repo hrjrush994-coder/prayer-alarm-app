@@ -1,7 +1,7 @@
 name: prayer_alarm
-description: منبه الصلاة — منبهات متتالية قبل كل صلاة.
+description: Prayer Alarm — alarms before each prayer.
 publish_to: 'none'
-version: 1.0.5+6
+version: 1.0.5+7
 
 environment:
   sdk: ^3.5.0

@@ -174,7 +174,7 @@ void main() {
         expect(config.postAlert, 300.0);
         expect(config.stopIntent, 'stop:dhuhr:${_dateKey(now)}');
         expect(config.metadataKind, 'dhuhr');
-        expect(config.presentation.alert.title, 'صلاة الظهر');
+        expect(config.presentation.alert.title, 'Dhuhr Prayer');
       }
       // السجل يحفظ المعرّفات نفسها.
       final registry = await notifications.readRegistry();
@@ -281,7 +281,7 @@ void main() {
         config.schedule!.fixedMillis!,
       );
       expect(at.difference(before).inSeconds, inInclusiveRange(4, 6));
-      expect(config.presentation.alert.title, 'منبه تجريبي');
+      expect(config.presentation.alert.title, 'Test Alarm');
       expect(config.sound, isNull); // الصوت الافتراضي للنظام فقط.
       expect(config.postAlert, 300.0);
       expect(config.stopIntent, 'stop:test:${_dateKey(before)}');

@@ -18,7 +18,7 @@ Future<void> main() async {
   tz.setLocalLocation(tz.getLocation('Africa/Cairo'));
 
   // التاريخ الهجري بالعربية.
-  HijriCalendar.setLocal('ar');
+  HijriCalendar.setLocal('en');
 
   // الإشعارات + معالجة زرّي الغفوة والإغلاق أثناء فتح التطبيق.
   // (معالج الإغلاق يلغي المنبهات المتبقية لنفس الصلاة في نفس اليوم
@@ -37,10 +37,10 @@ class PrayerAlarmApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'منبه الصلاة',
+      title: 'Prayer Alarm',
       debugShowCheckedModeBanner: false,
-      locale: const Locale('ar'),
-      supportedLocales: const [Locale('ar'), Locale('en')],
+      locale: const Locale('en'),
+      supportedLocales: const [Locale('en'), Locale('ar')],
       localizationsDelegates: const [
         GlobalMaterialLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate,

@@ -71,14 +71,14 @@ void main() {
     test('2 hours 10 minutes', () {
       expect(
         AlarmLogic.formatCountdown(const Duration(hours: 2, minutes: 10)),
-        'باقي ساعتين و10 دقائق',
+        '2 hours and 10 minutes left',
       );
     });
 
     test('45 minutes', () {
       expect(
         AlarmLogic.formatCountdown(const Duration(minutes: 45)),
-        'باقي 45 دقيقة',
+        '45 minutes left',
       );
     });
   });

@@ -74,7 +74,7 @@ class _SettingsScreenState extends State<SettingsScreen>
     final parsed = SettingsService.parseSnoozeMinutes(_snoozeController.text);
     if (parsed == null) {
       setState(() {
-        _snoozeError = 'اكتب عدد دقائق صحيحًا بين 1 و60';
+        _snoozeError = 'Enter a whole number of minutes between 1 and 60';
       });
       return;
     }
@@ -114,23 +114,23 @@ class _SettingsScreenState extends State<SettingsScreen>
         context: context,
         builder: (context) => AlertDialog(
           title: Text(
-            viaAlarmKit ? 'المنبهات مغلقة' : 'الإشعارات مغلقة',
+            viaAlarmKit ? 'Alarms Are Off' : 'Notifications Are Off',
             textAlign: TextAlign.center,
           ),
           content: Text(
             viaAlarmKit
-                ? 'منبهات النظام مرفوضة من إعدادات الآيفون، لذلك لن '
-                    'يرنّ المنبه التجريبي ولا أي منبه. افتح إعدادات '
-                    'الآيفون وفعّل "المنبهات" لهذا التطبيق.'
-                : 'الإشعارات مرفوضة من إعدادات الآيفون، لذلك لن يرنّ المنبه '
-                    'التجريبي ولا أي منبه. افتح إعدادات الآيفون وفعّل '
-                    'الإشعارات والصوت لهذا التطبيق.',
+                ? 'System alarms are denied in iPhone Settings, so the test '
+                    'alarm will not ring, and neither will any alarm. Open '
+                    'iPhone Settings and turn on "Alarms" for this app.'
+                : 'Notifications are denied in iPhone Settings, so the test '
+                    'alarm will not ring, and neither will any alarm. Open '
+                    'iPhone Settings and turn on notifications and sound for this app.',
             textAlign: TextAlign.center,
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('إلغاء'),
+              child: const Text('Cancel'),
             ),
             ElevatedButton(
               onPressed: () => Navigator.of(context).pop(true),
@@ -138,7 +138,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                 backgroundColor: _green,
                 foregroundColor: Colors.white,
               ),
-              child: const Text('فتح إعدادات الآيفون'),
+              child: const Text('Open iPhone Settings'),
             ),
           ],
         ),
@@ -162,8 +162,8 @@ class _SettingsScreenState extends State<SettingsScreen>
           SnackBar(
             content: Text(
               status.viaAlarmKit
-                  ? 'فعّل المنبهات من إعدادات الآيفون أولًا'
-                  : 'فعّل الإشعارات من إعدادات الآيفون أولًا',
+                  ? 'Turn on alarms in iPhone Settings first'
+                  : 'Turn on notifications in iPhone Settings first',
             ),
           ),
         );
@@ -187,7 +187,7 @@ class _SettingsScreenState extends State<SettingsScreen>
               }
             });
             return AlertDialog(
-              title: const Text('تجربة المنبه', textAlign: TextAlign.center),
+              title: const Text('Test Alarm', textAlign: TextAlign.center),
               content: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -200,7 +200,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                     ),
                   ),
                   const Text(
-                    'سيرنّ المنبه التجريبي الآن بالصوت الافتراضي للآيفون',
+                    'The test alarm will now ring with the iPhone default sound',
                     textAlign: TextAlign.center,
                   ),
                 ],
@@ -215,7 +215,7 @@ class _SettingsScreenState extends State<SettingsScreen>
     setState(() => _testing = false);
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
-        content: Text('تم إرسال المنبه التجريبي — اسمع الصوت وجرّب الغفوة'),
+        content: Text('Test alarm sent — listen to the sound and try snoozing'),
       ),
     );
   }
@@ -226,7 +226,7 @@ class _SettingsScreenState extends State<SettingsScreen>
       appBar: AppBar(
         backgroundColor: _green,
         foregroundColor: Colors.white,
-        title: const Text('إعدادات المنبهات'),
+        title: const Text('Alarm Settings'),
         centerTitle: true,
       ),
       body: ListView(
@@ -256,7 +256,7 @@ class _SettingsScreenState extends State<SettingsScreen>
             ),
           if (_permissionStatus != null) const SizedBox(height: 16),
           const Text(
-            'عدد المنبهات قبل كل صلاة',
+            'Number of alarms before each prayer',
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.bold,
@@ -265,15 +265,15 @@ class _SettingsScreenState extends State<SettingsScreen>
           ),
           const SizedBox(height: 4),
           const Text(
-            'منبه كل دقيقة حتى وقت الصلاة. مثال: 5 منبهات قبل الظهر '
-            '12:00 ← 11:55، 11:56، 11:57، 11:58، 11:59.',
+            'One alarm every minute until prayer time. Example: 5 alarms '
+            'before Dhuhr at 12:00 → 11:55, 11:56, 11:57, 11:58, 11:59.',
             style: TextStyle(color: Colors.grey),
           ),
           const SizedBox(height: 12),
           ...Prayer.values.map(_countRow),
           const SizedBox(height: 24),
           const Text(
-            'صوت المنبه',
+            'Alarm Sound',
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.bold,
@@ -282,7 +282,7 @@ class _SettingsScreenState extends State<SettingsScreen>
           ),
           const SizedBox(height: 4),
           const Text(
-            'المنبه يرنّ بالصوت الافتراضي للآيفون.',
+            'The alarm rings with the iPhone default sound.',
             style: TextStyle(color: Colors.grey),
           ),
           const SizedBox(height: 8),
@@ -291,7 +291,7 @@ class _SettingsScreenState extends State<SettingsScreen>
             child: ListTile(
               leading: Icon(Icons.volume_up, color: _green),
               title: Text(
-                'الصوت الافتراضي للآيفون',
+                'iPhone Default Sound',
                 style: TextStyle(
                   fontWeight: FontWeight.bold,
                   color: _greenDark,
@@ -302,15 +302,15 @@ class _SettingsScreenState extends State<SettingsScreen>
           const SizedBox(height: 8),
           Text(
             _permissionStatus?.viaAlarmKit == true
-                ? 'ملاحظة: منبهات النظام ترنّ حتى لو كان زر كتم الصوت '
-                    '(الصامت) مفعّلًا.'
-                : 'ملاحظة: إذا كان زر كتم الصوت (الصامت) مفعّلًا، فلن تسمع '
-                    'صوت الإشعارات — أغلقه حتى يرنّ المنبه.',
+                ? 'Note: system alarms ring even when the mute switch '
+                    '(silent) is on.'
+                : 'Note: if the mute switch (silent) is on, you will not hear '
+                    'notification sounds — turn it off so the alarm rings.',
             style: const TextStyle(color: Colors.grey, fontSize: 13),
           ),
           const SizedBox(height: 24),
           const Text(
-            'مدة الغفوة',
+            'Snooze Duration',
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.bold,
@@ -323,7 +323,7 @@ class _SettingsScreenState extends State<SettingsScreen>
             children: [5, 10, 15].map((m) {
               final selected = widget.settings.snoozeMinutes == m;
               return ChoiceChip(
-                label: Text('$m دقائق'),
+                label: Text('$m minutes'),
                 selected: selected,
                 selectedColor: _green,
                 labelStyle: TextStyle(
@@ -341,7 +341,7 @@ class _SettingsScreenState extends State<SettingsScreen>
           ),
           const SizedBox(height: 12),
           const Text(
-            'أو اكتب المدة بنفسك (من 1 إلى 60 دقيقة):',
+            'Or type the duration yourself (1 to 60 minutes):',
             style: TextStyle(color: Colors.grey),
           ),
           const SizedBox(height: 8),
@@ -349,7 +349,7 @@ class _SettingsScreenState extends State<SettingsScreen>
             children: [
               IconButton(
                 icon: const Icon(Icons.remove_circle_outline, color: _green),
-                tooltip: 'دقيقة أقل',
+                tooltip: 'One minute less',
                 onPressed: widget.settings.snoozeMinutes >
                         SettingsService.minSnoozeMinutes
                     ? () => _stepSnooze(-1)
@@ -367,7 +367,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                     color: _greenDark,
                   ),
                   decoration: InputDecoration(
-                    suffixText: 'دقيقة',
+                    suffixText: 'minute',
                     errorText: _snoozeError,
                     border: const OutlineInputBorder(),
                     contentPadding: const EdgeInsets.symmetric(
@@ -380,7 +380,7 @@ class _SettingsScreenState extends State<SettingsScreen>
               ),
               IconButton(
                 icon: const Icon(Icons.add_circle_outline, color: _green),
-                tooltip: 'دقيقة أكثر',
+                tooltip: 'One minute more',
                 onPressed: widget.settings.snoozeMinutes <
                         SettingsService.maxSnoozeMinutes
                     ? () => _stepSnooze(1)
@@ -393,13 +393,13 @@ class _SettingsScreenState extends State<SettingsScreen>
                   backgroundColor: _green,
                   foregroundColor: Colors.white,
                 ),
-                child: const Text('تطبيق'),
+                child: const Text('Apply'),
               ),
             ],
           ),
           const SizedBox(height: 28),
           const Text(
-            'تجربة المنبه',
+            'Test Alarm',
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.bold,
@@ -408,9 +408,9 @@ class _SettingsScreenState extends State<SettingsScreen>
           ),
           const SizedBox(height: 4),
           const Text(
-            'جرّب بنفسك: عدّ تنازلي 5 ثوانٍ ثم يرنّ منبه تجريبي حقيقي '
-            'بالصوت الافتراضي للآيفون، مع زرّي غفوة وإغلاق، للتأكد أن المنبهات '
-            'تعمل قبل وقت الصلاة.',
+            'Try it yourself: a 5-second countdown, then a real test alarm '
+            'rings with the iPhone default sound, with Snooze and Stop buttons, '
+            'to make sure alarms work before prayer time.',
             style: TextStyle(color: Colors.grey),
           ),
           const SizedBox(height: 12),
@@ -430,7 +430,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                     )
                   : const Icon(Icons.alarm_on, size: 24),
               label: Text(
-                _testing ? 'جارٍ تجهيز المنبه التجريبي…' : 'جرّب المنبه',
+                _testing ? 'Preparing test alarm…' : 'Try the Alarm',
                 style: const TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
@@ -448,11 +448,11 @@ class _SettingsScreenState extends State<SettingsScreen>
           const SizedBox(height: 24),
           Text(
             _permissionStatus?.viaAlarmKit == true
-                ? 'ملاحظة: منبهات النظام لا حدّ 64 لها — تُجدول منبهات '
-                    'اليوم والغد كلها. افتح التطبيق مرة يوميًا لتجديدها.'
-                : 'ملاحظة: نظام iOS يسمح بحد أقصى 64 إشعارًا معلّقًا لكل تطبيق، '
-                    'لذلك تُجدول منبهات اليوم أولًا ثم الغد بما يتبقى من أماكن. '
-                    'افتح التطبيق مرة يوميًا لتجديدها.',
+                ? 'Note: system alarms have no 64 limit — all of today\'s and '
+                    'tomorrow\'s alarms are scheduled. Open the app once a day to refresh them.'
+                : 'Note: iOS allows at most 64 pending notifications per app, so '
+                    'today\'s alarms are scheduled first, then tomorrow\'s with the '
+                    'remaining slots. Open the app once a day to refresh them.',
             style: const TextStyle(color: Colors.grey, fontSize: 13),
           ),
         ],
@@ -469,7 +469,7 @@ class _SettingsScreenState extends State<SettingsScreen>
           children: [
             Expanded(
               child: Text(
-                prayer.arabicName,
+                prayer.englishName,
                 style: const TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.bold,

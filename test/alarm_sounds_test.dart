@@ -7,7 +7,7 @@ void main() {
   group('Alarm sounds — system default only (v1.0.5)', () {
     test('only the default sound is offered', () {
       expect(SettingsService.soundOptions, [
-        ('default', 'الصوت الافتراضي للآيفون'),
+        ('default', 'iPhone default sound'),
       ]);
       expect(SettingsService.soundOptions.length, 1);
     });

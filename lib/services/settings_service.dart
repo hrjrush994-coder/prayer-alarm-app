@@ -24,7 +24,7 @@ class SettingsService {
   /// الصوت الوحيد المتاح: الصوت الافتراضي لنظام iOS.
   /// 'default' تعني الصوت الافتراضي لنظام iOS.
   static const List<(String, String)> soundOptions = [
-    ('default', 'الصوت الافتراضي للآيفون'),
+    ('default', 'iPhone default sound'),
   ];
 
   /// اسم ملف صوت الإشعار في حزمة iOS — دائمًا null (الصوت

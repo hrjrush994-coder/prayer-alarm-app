@@ -37,29 +37,29 @@ class PermissionWarningBanner extends StatelessWidget {
     final color = denied ? Colors.red : Colors.orange[800]!;
     final title = denied
         ? (viaAlarmKit
-              ? 'المنبهات مغلقة — المنبه مش هيرن'
-              : 'الإشعارات مغلقة — المنبه مش هيرن')
+              ? 'Alarms are off — the alarm will not ring'
+              : 'Notifications are off — the alarm will not ring')
         : soundOff
-            ? 'صوت الإشعارات مغلق — المنبه هيظهر صامت'
+            ? 'Notification sound is off — the alarm will show silently'
             : (viaAlarmKit
-                  ? 'لم تسمح بمنبهات النظام بعد — المنبه مش هيرن'
-                  : 'لم تسمح بالإشعارات بعد — المنبه مش هيرن');
+                  ? "You haven't allowed system alarms yet — the alarm will not ring"
+                  : "You haven't allowed notifications yet — the alarm will not ring");
     final body = denied
         ? (viaAlarmKit
-              ? 'منبهات النظام مرفوضة من إعدادات الآيفون، لذلك لن يرنّ '
-                  'أي منبه. افتح إعدادات الآيفون وفعّل "المنبهات" لهذا '
-                  'التطبيق.'
-              : 'الإشعارات مرفوضة من إعدادات الآيفون، لذلك لن يرنّ أي '
-                  'منبه. افتح إعدادات الآيفون وفعّل الإشعارات والصوت '
-                  'لهذا التطبيق.')
+              ? 'System alarms are denied in iPhone Settings, so no alarm '
+                  'will ring. Open iPhone Settings and turn on "Alarms" for '
+                  'this app.'
+              : 'Notifications are denied in iPhone Settings, so no alarm '
+                  'will ring. Open iPhone Settings and turn on notifications '
+                  'and sound for this app.')
         : soundOff
-            ? 'الإشعارات تصل لكن بدون صوت: "الأصوات" مغلقة من '
-                'إعدادات الآيفون لهذا التطبيق. افتح الإعدادات '
-                'وفعّلها حتى يرنّ المنبه.'
+            ? 'Notifications arrive but without sound: "Sounds" is off '
+                'in iPhone Settings for this app. Open Settings and turn '
+                'it on so the alarm rings.'
             : (viaAlarmKit
-                  ? 'اضغط "اسمح بالمنبهات" حتى يرنّ المنبه قبل الصلاة، '
-                      'حتى والهاتف على الوضع الصامت.'
-                  : 'اضغط "اسمح بالإشعارات" حتى يرنّ المنبه قبل الصلاة.');
+                  ? 'Tap "Allow Alarms" so the alarm rings before prayer, '
+                      'even when the phone is on silent.'
+                  : 'Tap "Allow Notifications" so the alarm rings before prayer.');
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -102,8 +102,8 @@ class PermissionWarningBanner extends StatelessWidget {
               ),
               child: Text(
                 (denied || soundOff)
-                    ? 'فتح إعدادات الآيفون'
-                    : (viaAlarmKit ? 'اسمح بالمنبهات' : 'اسمح بالإشعارات'),
+                    ? 'Open iPhone Settings'
+                    : (viaAlarmKit ? 'Allow Alarms' : 'Allow Notifications'),
               ),
             ),
           ),

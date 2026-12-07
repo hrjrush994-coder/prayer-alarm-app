@@ -20,7 +20,7 @@ class PrayerTimesService {
 
   /// المدينة (للعرض وللـ API).
   static const city = 'Mansoura';
-  static const cityArabic = 'المنصورة';
+  static const cityEnglish = 'Mansoura';
   static const country = 'Egypt';
 
   /// إحداثيات المنصورة (قرية الخيارية، مركز المنصورة).
@@ -79,7 +79,7 @@ class PrayerTimesService {
         Prayer.isha: _parseTime(day, timings['Isha'] as String),
       };
       final hijriDate =
-          '${hijri['day']} ${hijriMonth['ar']} ${hijri['year']} هـ';
+          '${hijri['day']} ${hijriMonth['en']} ${hijri['year']} AH';
       return PrayerDay(
         date: day,
         times: times,
@@ -110,8 +110,8 @@ class PrayerTimesService {
         Prayer.maghrib: pt.maghrib,
         Prayer.isha: pt.isha,
       },
-      hijriDate: '${hijri.toFormat('dd MMMM yyyy')} هـ',
-      source: 'حساب محلي',
+      hijriDate: '${hijri.toFormat('dd MMMM yyyy')} AH',
+      source: 'Local calculation',
     );
   }
 

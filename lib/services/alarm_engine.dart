@@ -205,8 +205,8 @@ class AlarmEngine {
           try {
             await _scheduleAlarmKitAlarm(
               id: id,
-              alertTitle: 'صلاة ${prayer.arabicName}',
-              countdownTitle: 'غفوة — صلاة ${prayer.arabicName}',
+              alertTitle: '${prayer.englishName} Prayer',
+              countdownTitle: 'Snooze — ${prayer.englishName} Prayer',
               prayerKey: prayer.key,
               alarmTime: alarmTime,
               dateKey: dateKey,
@@ -274,20 +274,20 @@ class AlarmEngine {
       alert: AlarmAlert(
         title: alertTitle,
         stopButton: const AlarmButton(
-          text: 'إيقاف',
+          text: 'Stop',
           systemImageName: 'stop.fill',
         ),
         secondaryButton: const AlarmButton(
-          text: 'غفوة',
+          text: 'Snooze',
           systemImageName: 'bell.slash',
         ),
         secondaryBehavior: AlarmSecondaryBehavior.countdown,
       ),
       countdown: AlarmCountdown(title: countdownTitle),
       paused: const AlarmPaused(
-        title: 'متوقف مؤقتًا',
+        title: 'Paused',
         resumeButton: AlarmButton(
-          text: 'استئناف',
+          text: 'Resume',
           systemImageName: 'play.fill',
         ),
       ),
@@ -397,8 +397,8 @@ class AlarmEngine {
         final id = _uuid.v4();
         await _scheduleAlarmKitAlarm(
           id: id,
-          alertTitle: 'منبه تجريبي',
-          countdownTitle: 'غفوة — منبه تجريبي',
+          alertTitle: 'Test Alarm',
+          countdownTitle: 'Snooze — Test Alarm',
           prayerKey: 'test',
           alarmTime: at,
           dateKey: dateKey,

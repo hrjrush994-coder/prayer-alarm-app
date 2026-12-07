@@ -17,27 +17,27 @@ const _gold = Color(0xFFC9A227);
 const _bg = Color(0xFFF7F3E8);
 
 const _weekdays = [
-  'الاثنين',
-  'الثلاثاء',
-  'الأربعاء',
-  'الخميس',
-  'الجمعة',
-  'السبت',
-  'الأحد',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday',
 ];
 const _months = [
-  'يناير',
-  'فبراير',
-  'مارس',
-  'أبريل',
-  'مايو',
-  'يونيو',
-  'يوليو',
-  'أغسطس',
-  'سبتمبر',
-  'أكتوبر',
-  'نوفمبر',
-  'ديسمبر',
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
 ];
 
 class HomeScreen extends StatefulWidget {
@@ -135,8 +135,8 @@ class _HomeScreenState extends State<HomeScreen>
       }
     }
     final title = record?.prayerKey == 'test'
-        ? 'منبه تجريبي'
-        : (prayer == null ? 'منبه الصلاة' : 'صلاة ${prayer.arabicName}');
+        ? 'Test Alarm'
+        : (prayer == null ? 'Prayer Alarm' : '${prayer.englishName} Prayer');
     _showRingingDialog(ringing.id, title);
   }
 
@@ -154,7 +154,7 @@ class _HomeScreenState extends State<HomeScreen>
             children: [
               Icon(Icons.alarm, size: 64, color: _green),
               SizedBox(height: 12),
-              Text('المنبه يرنّ الآن', textAlign: TextAlign.center),
+              Text('The alarm is ringing now', textAlign: TextAlign.center),
             ],
           ),
           actionsAlignment: MainAxisAlignment.center,
@@ -168,7 +168,7 @@ class _HomeScreenState extends State<HomeScreen>
                 backgroundColor: Colors.red,
                 foregroundColor: Colors.white,
               ),
-              child: const Text('إيقاف'),
+              child: const Text('Stop'),
             ),
             ElevatedButton(
               onPressed: () async {
@@ -179,7 +179,7 @@ class _HomeScreenState extends State<HomeScreen>
                 backgroundColor: _green,
                 foregroundColor: Colors.white,
               ),
-              child: const Text('غفوة'),
+              child: const Text('Snooze'),
             ),
           ],
         ),
@@ -234,22 +234,22 @@ class _HomeScreenState extends State<HomeScreen>
       barrierDismissible: false,
       builder: (context) => AlertDialog(
         title: Text(
-          viaAlarmKit ? 'السماح بالمنبهات' : 'السماح بالإشعارات',
+          viaAlarmKit ? 'Allow Alarms' : 'Allow Notifications',
           textAlign: TextAlign.center,
         ),
         content: Text(
           viaAlarmKit
-              ? 'التطبيق منبه نظام حقيقي — حتى يرنّ قبل الصلاة، حتى '
-                  'لو كان الهاتف على الوضع الصامت، لازم تسمح '
-                  'بالمنبهات. بدون هذا الإذن لن يصلك أي منبه.'
-              : 'التطبيق منبه — حتى يرنّ قبل الصلاة لازم تسمح بالإشعارات '
-                  'والصوت. بدون هذا الإذن لن يصلك أي منبه.',
+              ? 'This app uses real system alarms — so it can ring before '
+                  'prayer, even when the phone is on silent, you need to '
+                  'allow alarms. Without this permission you will not get any alarm.'
+              : 'This app is an alarm — so it can ring before prayer you '
+                  'need to allow notifications and sound. Without this permission you will not get any alarm.',
           textAlign: TextAlign.center,
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('لاحقًا'),
+            child: const Text('Later'),
           ),
           ElevatedButton(
             onPressed: () => Navigator.of(context).pop(true),
@@ -257,7 +257,7 @@ class _HomeScreenState extends State<HomeScreen>
               backgroundColor: _green,
               foregroundColor: Colors.white,
             ),
-            child: Text(viaAlarmKit ? 'اسمح بالمنبهات' : 'اسمح بالإشعارات'),
+            child: Text(viaAlarmKit ? 'Allow Alarms' : 'Allow Notifications'),
           ),
         ],
       ),
@@ -278,8 +278,8 @@ class _HomeScreenState extends State<HomeScreen>
         SnackBar(
           content: Text(
             viaAlarmKit
-                ? 'المنبهات مغلقة — افتح إعدادات الآيفون وفعّلها حتى يرنّ المنبه'
-                : 'الإشعارات مغلقة — افتح إعدادات الآيفون وفعّلها حتى يرنّ المنبه',
+                ? 'Alarms are off — open iPhone Settings and turn them on so the alarm rings'
+                : 'Notifications are off — open iPhone Settings and turn them on so the alarm rings',
           ),
         ),
       );
@@ -314,32 +314,32 @@ class _HomeScreenState extends State<HomeScreen>
       builder: (context) => AlertDialog(
         title: Text(
           soundOff
-              ? 'صوت الإشعارات مغلق'
-              : (viaAlarmKit ? 'المنبهات مغلقة' : 'الإشعارات مغلقة'),
+              ? 'Notification Sound Is Off'
+              : (viaAlarmKit ? 'Alarms Are Off' : 'Notifications Are Off'),
           textAlign: TextAlign.center,
         ),
         content: Text(
           soundOff
-              ? 'صوت الإشعارات مغلق من إعدادات الآيفون — المنبهات '
-                  'ستصل كبانر صامت بدون صوت. افتح إعدادات الآيفون '
-                  'وفعّل "الأصوات" لهذا التطبيق حتى يرنّ المنبه.'
+              ? 'Notification sound is off in iPhone Settings — alarms '
+                  'will arrive as a silent banner with no sound. Open iPhone '
+                  'Settings and turn on "Sounds" for this app so the alarm rings.'
               : denied
                   ? (viaAlarmKit
-                        ? 'منبهات النظام مرفوضة من إعدادات الآيفون، لذلك '
-                            'لن يرنّ أي منبه. افتح إعدادات الآيفون '
-                            'وفعّل "المنبهات" لهذا التطبيق.'
-                        : 'الإشعارات مرفوضة من إعدادات الآيفون، لذلك لن يرنّ أي '
-                            'منبه. افتح إعدادات الآيفون وفعّل الإشعارات والصوت '
-                            'لهذا التطبيق.')
+                        ? 'System alarms are denied in iPhone Settings, so no alarm '
+                            'will ring. Open iPhone Settings and turn on "Alarms" '
+                            'for this app.'
+                        : 'Notifications are denied in iPhone Settings, so no alarm '
+                            'will ring. Open iPhone Settings and turn on notifications '
+                            'and sound for this app.')
                   : (viaAlarmKit
-                        ? 'حتى يرنّ المنبه لازم تسمح بمنبهات النظام.'
-                        : 'حتى يرنّ المنبه لازم تسمح بالإشعارات والصوت.'),
+                        ? 'For the alarm to ring, you need to allow system alarms.'
+                        : 'For the alarm to ring, you need to allow notifications and sound.'),
           textAlign: TextAlign.center,
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('إلغاء'),
+            child: const Text('Cancel'),
           ),
           ElevatedButton(
             onPressed: () => Navigator.of(context).pop(true),
@@ -347,7 +347,7 @@ class _HomeScreenState extends State<HomeScreen>
               backgroundColor: _green,
               foregroundColor: Colors.white,
             ),
-            child: Text(needsSettings ? 'فتح إعدادات الآيفون' : 'اسمح الآن'),
+            child: Text(needsSettings ? 'Open iPhone Settings' : 'Allow Now'),
           ),
         ],
       ),
@@ -397,7 +397,7 @@ class _HomeScreenState extends State<HomeScreen>
       await _load();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('تم تحديث مواقيت المنصورة')),
+        const SnackBar(content: Text('Mansoura prayer times updated')),
       );
     } finally {
       if (mounted) setState(() => _refreshing = false);
@@ -441,13 +441,13 @@ class _HomeScreenState extends State<HomeScreen>
     if (!mounted) return;
     setState(() {
       _statusMessage = status.viaAlarmKit
-          ? 'تم ظبط ${result.scheduled} منبه نظام لليوم وغدًا — '
-              'سيرنّ حتى والهاتف على الوضع الصامت'
+          ? '${result.scheduled} system alarms set for today and tomorrow — '
+              'they will ring even when the phone is on silent'
           : result.droppedToday > 0
-              ? 'تم ظبط ${result.scheduled} منبهًا — تنبيه: iOS يسمح بـ 64 '
-                  'منبهًا فقط، فلم تُجدول ${result.droppedToday} منبهات من '
-                  'اليوم. قلّل العدد لكل صلاة لو أردت الكل.'
-              : 'تم ظبط ${result.scheduled} منبهًا لليوم وغدًا';
+              ? '${result.scheduled} alarms set — note: iOS allows only 64 '
+                  'alarms, so ${result.droppedToday} of today\'s alarms were not scheduled. '
+                  'Reduce the count per prayer if you want them all.'
+              : '${result.scheduled} alarms set for today and tomorrow';
     });
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(_statusMessage!)),
@@ -461,7 +461,7 @@ class _HomeScreenState extends State<HomeScreen>
       appBar: AppBar(
         backgroundColor: _green,
         foregroundColor: Colors.white,
-        title: const Text('منبه الصلاة'),
+        title: const Text('Prayer Alarm'),
         centerTitle: true,
         actions: [
           _refreshing
@@ -478,12 +478,12 @@ class _HomeScreenState extends State<HomeScreen>
                 )
               : IconButton(
                   icon: const Icon(Icons.refresh),
-                  tooltip: 'تحديث المواقيت',
+                  tooltip: 'Refresh prayer times',
                   onPressed: _refresh,
                 ),
           IconButton(
             icon: const Icon(Icons.settings),
-            tooltip: 'الإعدادات',
+            tooltip: 'Settings',
             onPressed: () async {
               await Navigator.of(context).push(
                 MaterialPageRoute(
@@ -536,7 +536,7 @@ class _HomeScreenState extends State<HomeScreen>
                   _buildNextPrayerCard(),
                   const SizedBox(height: 20),
                   const Text(
-                    'الصلوات اليومية',
+                    'Daily Prayers',
                     style: TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.bold,
@@ -559,11 +559,11 @@ class _HomeScreenState extends State<HomeScreen>
                   const SizedBox(height: 16),
                   Text(
                     _alarmKitAvailable == true
-                        ? 'المنبهات منبهات نظام حقيقية ترنّ حتى لو كان '
-                            'الهاتف على الوضع الصامت أو في وضع التركيز. '
-                            'افتح التطبيق مرة يوميًا لتجديد المنبهات.'
-                        : 'المنبهات إشعارات بصوت (لا يمكن لأي تطبيق إضافة منبه '
-                            'لتطبيق الساعة). افتح التطبيق مرة يوميًا لتجديد المنبهات.',
+                        ? 'Alarms are real system alarms that ring even when the '
+                            'phone is on silent or in Focus mode. '
+                            'Open the app once a day to refresh them.'
+                        : 'Alarms are sound notifications (no app can add an alarm '
+                            'to the Clock app). Open the app once a day to refresh them.',
                     textAlign: TextAlign.center,
                     style: TextStyle(color: Colors.grey[600], fontSize: 12),
                   ),
@@ -571,9 +571,9 @@ class _HomeScreenState extends State<HomeScreen>
                     Padding(
                       padding: const EdgeInsets.only(top: 4),
                       child: Text(
-                        'تأكد أن زر كتم الصوت (الصامت) مغلق — الإشعارات لا '
-                        'تصدر صوتًا والهاتف صامت (ساعة الآيفون وحدها هي '
-                        'التي ترنّ والهاتف صامت).',
+                        'Make sure the mute switch (silent) is off — notifications '
+                        'make no sound while the phone is silent (only the iPhone '
+                        'Clock rings while silent).',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           color: Colors.grey[600],
@@ -586,7 +586,7 @@ class _HomeScreenState extends State<HomeScreen>
                     Padding(
                       padding: const EdgeInsets.only(top: 4),
                       child: Text(
-                        'مصدر المواقيت: ${_today!.source} — المنصورة',
+                        'Prayer times source: ${_today!.source} — Mansoura',
                         textAlign: TextAlign.center,
                         style: TextStyle(color: Colors.grey[600], fontSize: 12),
                       ),
@@ -600,7 +600,7 @@ class _HomeScreenState extends State<HomeScreen>
   Widget _buildDateHeader() {
     final weekday = _weekdays[_now.weekday - 1];
     final gregorian =
-        '$weekday، ${_now.day} ${_months[_now.month - 1]} ${_now.year}';
+        '$weekday, ${_months[_now.month - 1]} ${_now.day}, ${_now.year}';
     return Column(
       children: [
         Text(
@@ -623,7 +623,7 @@ class _HomeScreenState extends State<HomeScreen>
             Icon(Icons.location_on, size: 16, color: _green),
             SizedBox(width: 2),
             Text(
-              'المنصورة، مصر',
+              'Mansoura, Egypt',
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
@@ -662,11 +662,11 @@ class _HomeScreenState extends State<HomeScreen>
           const Icon(Icons.mosque, color: _gold, size: 36),
           const SizedBox(height: 8),
           Text(
-            isTomorrow ? 'الصلاة القادمة (غدًا)' : 'الصلاة القادمة',
+            isTomorrow ? 'Next Prayer (tomorrow)' : 'Next Prayer',
             style: const TextStyle(color: Colors.white70, fontSize: 16),
           ),
           Text(
-            prayer.arabicName,
+            prayer.englishName,
             style: const TextStyle(
               color: Colors.white,
               fontSize: 40,
@@ -700,7 +700,7 @@ class _HomeScreenState extends State<HomeScreen>
           if (alarms.isNotEmpty) ...[
             const SizedBox(height: 14),
             Text(
-              'المنبهات المجدولة قبل الصلاة • ${alarms.length} منبهات',
+              'Alarms scheduled before prayer • ${alarms.length} alarms',
               style: const TextStyle(color: Colors.white70, fontSize: 13),
             ),
             const SizedBox(height: 8),
@@ -749,7 +749,7 @@ class _HomeScreenState extends State<HomeScreen>
           final count = _settings.counts[prayer]!;
           return ListTile(
             title: Text(
-              prayer.arabicName,
+              prayer.englishName,
               style: const TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
@@ -757,7 +757,7 @@ class _HomeScreenState extends State<HomeScreen>
               ),
             ),
             subtitle: Text(
-              '$count منبهات قبل الصلاة',
+              '$count alarms before prayer',
               style: TextStyle(color: Colors.grey[600]),
             ),
             trailing: Row(
@@ -803,7 +803,7 @@ class _HomeScreenState extends State<HomeScreen>
         onPressed: _scheduleAll,
         icon: const Icon(Icons.alarm, size: 26),
         label: const Text(
-          'ظبط منبهات النهاردة',
+          "Set Today's Alarms",
           style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
         ),
         style: ElevatedButton.styleFrom(

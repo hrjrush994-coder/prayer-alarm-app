@@ -119,7 +119,7 @@ struct AlarmLiveActivity: Widget {
         date: todayKey()
       )
     ) {
-      Label("إيقاف", systemImage: "stop.fill")
+      Label("Stop", systemImage: "stop.fill")
     }
     .buttonStyle(.borderedProminent)
     .tint(.red)
@@ -134,7 +134,7 @@ struct AlarmLiveActivity: Widget {
         date: todayKey()
       )
     ) {
-      Label("غفوة", systemImage: "bell.slash")
+      Label("Snooze", systemImage: "bell.slash")
     }
     .buttonStyle(.bordered)
   }

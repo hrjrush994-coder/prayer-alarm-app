@@ -8,7 +8,7 @@ void main() {
   group('Mansoura prayer times', () {
     test('city and coordinates are Mansoura, not Cairo', () {
       expect(PrayerTimesService.city, 'Mansoura');
-      expect(PrayerTimesService.cityArabic, 'المنصورة');
+      expect(PrayerTimesService.cityEnglish, 'Mansoura');
       expect(PrayerTimesService.country, 'Egypt');
       expect(PrayerTimesService.mansouraLatitude, 31.0409);
       expect(PrayerTimesService.mansouraLongitude, 31.3807);

@@ -137,11 +137,11 @@ class NotificationService {
           actions: [
             DarwinNotificationAction.plain(
               actionSnooze,
-              'غفوة',
+              'Snooze',
             ),
             DarwinNotificationAction.plain(
               actionDismiss,
-              'إغلاق',
+              'Dismiss',
               options: {DarwinNotificationActionOption.destructive},
             ),
           ],
@@ -337,7 +337,7 @@ class NotificationService {
       );
       await _plugin.zonedSchedule(
         id,
-        'منبه الصلاة',
+        'Prayer Alarm',
         _alarmBody(alarm.prayer, minutesLeft),
         tz.TZDateTime.from(alarm.alarmTime, tz.local),
         NotificationDetails(
@@ -389,7 +389,7 @@ class NotificationService {
     final minutesLeft = AlarmLogic.minutesBefore(prayerTime, alarmTime);
     await _plugin.zonedSchedule(
       int.parse(id),
-      'منبه الصلاة',
+      'Prayer Alarm',
       _alarmBody(prayer, minutesLeft),
       tz.TZDateTime.from(alarmTime, tz.local),
       NotificationDetails(
@@ -466,8 +466,8 @@ class NotificationService {
   }) async {
     await plugin.zonedSchedule(
       snoozeNotificationId,
-      'منبه الصلاة',
-      'غفوة: تذكير بصلاة ${_prayerArabicName(prayerKey)}',
+      'Prayer Alarm',
+      'Snooze: reminder for ${_prayerName(prayerKey)} prayer',
       tz.TZDateTime.from(
         DateTime.now().add(Duration(minutes: minutes)),
         tz.local,
@@ -670,8 +670,8 @@ class NotificationService {
     final at = now.add(delay);
     await _plugin.zonedSchedule(
       testNotificationId,
-      'منبه الصلاة',
-      'منبه تجريبي — هكذا سيرن منبه الصلاة',
+      'Prayer Alarm',
+      'Test alarm — this is how the prayer alarm will ring',
       tz.TZDateTime.from(at, tz.local),
       NotificationDetails(
         iOS: DarwinNotificationDetails(
@@ -707,17 +707,17 @@ class NotificationService {
 
   static String _alarmBody(Prayer prayer, int minutesLeft) {
     if (minutesLeft <= 0) {
-      return 'منبه صلاة ${prayer.arabicName} — حان وقت الصلاة';
+      return '${prayer.englishName} prayer alarm — it\'s time to pray';
     }
     if (minutesLeft == 1) {
-      return 'منبه صلاة ${prayer.arabicName} — بعد دقيقة واحدة';
+      return '${prayer.englishName} prayer alarm — in 1 minute';
     }
-    return 'منبه صلاة ${prayer.arabicName} — بعد $minutesLeft دقائق';
+    return '${prayer.englishName} prayer alarm — in $minutesLeft minutes';
   }
 
-  static String _prayerArabicName(String key) {
+  static String _prayerName(String key) {
     for (final prayer in Prayer.values) {
-      if (prayer.key == key) return prayer.arabicName;
+      if (prayer.key == key) return prayer.englishName;
     }
     return key;
   }

@@ -2,18 +2,18 @@
 enum Prayer { fajr, dhuhr, asr, maghrib, isha }
 
 extension PrayerInfo on Prayer {
-  String get arabicName {
+  String get englishName {
     switch (this) {
       case Prayer.fajr:
-        return 'الفجر';
+        return 'Fajr';
       case Prayer.dhuhr:
-        return 'الظهر';
+        return 'Dhuhr';
       case Prayer.asr:
-        return 'العصر';
+        return 'Asr';
       case Prayer.maghrib:
-        return 'المغرب';
+        return 'Maghrib';
       case Prayer.isha:
-        return 'العشاء';
+        return 'Isha';
     }
   }
 
@@ -77,35 +77,35 @@ class AlarmLogic {
 
   /// تنسيق العد التنازلي بالعربية، مثال: "باقي ساعتين و10 دقايق".
   static String formatCountdown(Duration remaining) {
-    if (remaining.isNegative) return 'حان وقت الصلاة';
+    if (remaining.isNegative) return "It's time to pray";
     final totalMinutes = remaining.inMinutes;
     final hours = totalMinutes ~/ 60;
     final minutes = totalMinutes % 60;
     if (hours == 0) {
-      return 'باقي ${_arabicMinutes(minutes)}';
+      return '${_englishMinutes(minutes)} left';
     }
-    return 'باقي ${_arabicHours(hours)} و${_arabicMinutes(minutes)}';
+    return '${_englishHours(hours)} and ${_englishMinutes(minutes)} left';
   }
 
-  static String _arabicHours(int h) {
-    if (h == 1) return 'ساعة';
-    if (h == 2) return 'ساعتين';
-    if (h >= 3 && h <= 10) return '$h ساعات';
-    return '$h ساعة';
+  static String _englishHours(int h) {
+    if (h == 1) return '1 hour';
+    if (h == 2) return '2 hours';
+    if (h >= 3 && h <= 10) return '$h hours';
+    return '$h hours';
   }
 
-  static String _arabicMinutes(int m) {
-    if (m == 0) return '0 دقيقة';
-    if (m == 1) return 'دقيقة';
-    if (m == 2) return 'دقيقتين';
-    if (m >= 3 && m <= 10) return '$m دقائق';
-    return '$m دقيقة';
+  static String _englishMinutes(int m) {
+    if (m == 0) return '0 minutes';
+    if (m == 1) return '1 minute';
+    if (m == 2) return '2 minutes';
+    if (m >= 3 && m <= 10) return '$m minutes';
+    return '$m minutes';
   }
 
   /// تنسيق وقت بصيغة 12 ساعة عربية، مثال: "3:15 م".
   static String formatTime(DateTime t) {
     final hour12 = t.hour % 12 == 0 ? 12 : t.hour % 12;
-    final period = t.hour < 12 ? 'ص' : 'م';
+    final period = t.hour < 12 ? 'AM' : 'PM';
     final mm = t.minute.toString().padLeft(2, '0');
     return '$hour12:$mm $period';
   }

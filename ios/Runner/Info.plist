@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>منبه الصلاة</string>
+	<string>Prayer Alarm</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -44,7 +44,7 @@
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>NSAlarmKitUsageDescription</key>
-	<string>يستخدم التطبيق منبهات النظام لتنبيهك قبل كل صلاة، حتى لو كان الهاتف على الوضع الصامت أو في وضع التركيز.</string>
+	<string>This app uses system alarms to alert you before each prayer, even when the phone is on silent or in Focus mode.</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>

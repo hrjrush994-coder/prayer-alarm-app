@@ -40,6 +40,11 @@ jobs:
         run: |
           mkdir -p Payload
           cp -r build/ios/iphoneos/Runner.app Payload/
+          # Trial build without the app extension (widget): strip the
+          # embedded PrayerAlarmWidget.appex from this IPA only. The
+          # widget target and source stay in the repo and can come back.
+          rm -rf Payload/Runner.app/PlugIns/PrayerAlarmWidget.appex
+          rmdir Payload/Runner.app/PlugIns 2>/dev/null || true
           zip -r PrayerAlarm.ipa Payload
           ls -lh PrayerAlarm.ipa
 

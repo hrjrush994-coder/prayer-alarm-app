@@ -16,13 +16,16 @@ import WidgetKit
 /// }
 /// ```
 ///
-/// أزرار "إيقاف" و"غفوة" في حالة الرنين (والإيقاف في حالة الغفوة):
-/// شاشة القفل الكاملة للمنبه تظهر مرة واحدة فقط وتختفي نهائيًا إن
-/// فتح المستخدم الهاتف بدل ضغط "إيقاف" — فتبقى الـ Live Activity
-/// (شاشة القفل + Dynamic Island) سطح الإيقاف الوحيد من النظام.
-/// زر "إيقاف" يلغي باقي منبهات نفس الصلاة في نفس اليوم فقط
-/// (StopPrayerAlarmsIntent)، وزر "غفوة" يغفو المنبه الذي يرنّ
-/// (SnoozePrayerAlarmIntent).
+/// أزرار "إيقاف" و"غفوة" و"استمرار" في حالة الرنين، و"إيقاف"
+/// فقط في حالتي الغفوة (countdown) والإيقاف المؤقت (paused)
+/// لإلغاء باقي منبهات نفس الصلاة في نفس اليوم:
+/// - "إيقاف": يوقف المنبه الرنّان ويلغي باقي منبهات نفس الصلاة
+///   في نفس اليوم (StopPrayerAlarmsIntent).
+/// - "غفوة": يغفو المنبه الذي يرنّ (SnoozePrayerAlarmIntent).
+/// - "استمرار": يوقف المنبه الرنّان فقط، والباقي يكمل في
+///   مواعيده (ContinuePrayerAlarmIntent).
+/// ملاحظة: هذا الامتداد غير مضمّن في IPA منذ v1.0.6 (بطلب يوسف
+/// إزالة الـ expansion) — لكن الكود يُحفَظ صحيحًا هنا حتى يعود.
 @available(iOS 26.0, *)
 struct AlarmLiveActivity: Widget {
   var body: some WidgetConfiguration {
@@ -90,9 +93,10 @@ struct AlarmLiveActivity: Widget {
     }
   }
 
-  /// أزرار الإيقاف/الغفوة: في حالة الرنين (alert) الاثنان معًا،
-  /// وفي حالتي الغفوة (countdown) والإيقاف المؤقت (paused) زر
-  /// "إيقاف" فقط لإلغاء باقي منبهات نفس الصلاة في نفس اليوم.
+  /// أزرار الإيقاف/الغفوة/الاستمرار: في حالة الرنين (alert)
+  /// الثلاثة معًا، وفي حالتي الغفوة (countdown) والإيقاف المؤقت
+  /// (paused) زر "إيقاف" فقط لإلغاء باقي منبهات نفس الصلاة في
+  /// نفس اليوم.
   @ViewBuilder
   private func actionButtons(
     _ context: ActivityViewContext<AlarmAttributes<AlarmKitMetadata>>
@@ -102,6 +106,7 @@ struct AlarmLiveActivity: Widget {
       HStack(spacing: 12) {
         stopButton(context)
         snoozeButton(context)
+        continueButton(context)
       }
     case .countdown, .paused:
       stopButton(context)
@@ -119,7 +124,7 @@ struct AlarmLiveActivity: Widget {
         date: todayKey()
       )
     ) {
-      Label("Stop", systemImage: "stop.fill")
+      Label("إيقاف", systemImage: "stop.fill")
     }
     .buttonStyle(.borderedProminent)
     .tint(.red)
@@ -134,7 +139,21 @@ struct AlarmLiveActivity: Widget {
         date: todayKey()
       )
     ) {
-      Label("Snooze", systemImage: "bell.slash")
+      Label("غفوة", systemImage: "bell.slash")
+    }
+    .buttonStyle(.bordered)
+  }
+
+  private func continueButton(
+    _ context: ActivityViewContext<AlarmAttributes<AlarmKitMetadata>>
+  ) -> some View {
+    Button(
+      intent: ContinuePrayerAlarmIntent(
+        prayerKey: prayerKind(context),
+        date: todayKey()
+      )
+    ) {
+      Label("استمرار", systemImage: "forward.fill")
     }
     .buttonStyle(.bordered)
   }

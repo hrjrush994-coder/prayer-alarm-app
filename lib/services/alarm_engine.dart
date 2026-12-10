@@ -51,6 +51,10 @@ class EnginePermissionStatus {
 /// ضغط "إيقاف" على منبه نظام يلغي باقي منبهات نفس الصلاة في نفس
 /// اليوم عبر StopPrayerAlarmsIntent في Swift؛ وضغطه على إشعار
 /// يلغيها عبر معالج الإشعارات في [NotificationService].
+/// الأزرار الثلاثة عند رنين منبه (موافقة يوسف 2026-12-10):
+/// - "غفوة": يغفو المنبه ويرنّ بعد مدة الغفوة، والباقي كما هو.
+/// - "إيقاف": يوقف المنبه ويلغي باقي منبهات نفس الصلاة في نفس اليوم.
+/// - "استمرار": يلغي المنبه الذي يرنّ فقط، والباقي يكمل في مواعيده.
 class AlarmEngine {
   AlarmEngine({
     required this.notifications,
@@ -257,7 +261,10 @@ class AlarmEngine {
   }
 
   /// جدولة منبه نظام واحد في وقت ثابت، بزرّي "إيقاف" و"غفوة"
-  /// (الغفوة بمدة المستخدم)، والصوت المختار.
+  /// (الغفوة بمدة المستخدم)، والصوت المختار. زرّ "استمرار" الثالث
+  /// لا يوجد له مكان في تنبيه AlarmKit نفسه (النظام يرسم زرّين
+  /// فقط: إيقاف + ثانوي)، فيظهر في الإشعار الاحتياطي وشاشة الرنين
+  /// داخل التطبيق وLive Activity فقط.
   /// إن رفض النظام اسم الصوت المخصص، تُعاد الجدولة بالصوت
   /// الافتراضي بدل فشل المنبه كله.
   Future<void> _scheduleAlarmKitAlarm({
@@ -274,11 +281,11 @@ class AlarmEngine {
       alert: AlarmAlert(
         title: alertTitle,
         stopButton: const AlarmButton(
-          text: 'Stop',
+          text: 'إيقاف',
           systemImageName: 'stop.fill',
         ),
         secondaryButton: const AlarmButton(
-          text: 'Snooze',
+          text: 'غفوة',
           systemImageName: 'bell.slash',
         ),
         secondaryBehavior: AlarmSecondaryBehavior.countdown,
@@ -452,6 +459,16 @@ class AlarmEngine {
   Future<void> snoozeRingingAlarm(String alarmId) async {
     try {
       await _kit.countdown(alarmId);
+    } catch (_) {}
+  }
+
+  /// استمرار لمنبه يرنّ الآن (زر "استمرار" في شاشة الرنين داخل
+  /// التطبيق): يلغي المنبه الذي يرنّ فقط، من غير إعادة رنين ومن
+  /// غير إلغاء باقي منبهات نفس الصلاة في نفس اليوم — فهي تكمل
+  /// في مواعيدها المجدولة عادي. عكس "إيقاف" الذي يلغي الباقي.
+  Future<void> continueRingingAlarm(String alarmId) async {
+    try {
+      await _kit.stop(alarmId);
     } catch (_) {}
   }
 

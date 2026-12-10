@@ -106,6 +106,13 @@ class NotificationService {
   static const String categoryId = 'prayer_alarm';
   static const String actionSnooze = 'snooze';
   static const String actionDismiss = 'dismiss';
+
+  /// زر "استمرار" الثالث (موافقة يوسف 2026-12-10): يلغي المنبه
+  /// الذي يرنّ فقط، من غير إعادة رنين ومن غير إلغاء باقي منبهات
+  /// نفس الصلاة في نفس اليوم. تنبيه AlarmKit نفسه يرسم زرّين
+  /// فقط، فالزر الثالث يظهر هنا (المسار الاحتياطي) وفي شاشة
+  /// الرنين داخل التطبيق وفي Live Activity.
+  static const String actionContinue = 'continue';
   static const int maxPending = 64; // حد iOS للإشعارات المعلّقة
   static const int snoozeNotificationId = 999999;
   static const int testNotificationId = 999998;
@@ -137,12 +144,16 @@ class NotificationService {
           actions: [
             DarwinNotificationAction.plain(
               actionSnooze,
-              'Snooze',
+              'غفوة',
             ),
             DarwinNotificationAction.plain(
               actionDismiss,
-              'Dismiss',
+              'إيقاف',
               options: {DarwinNotificationActionOption.destructive},
+            ),
+            DarwinNotificationAction.plain(
+              actionContinue,
+              'استمرار',
             ),
           ],
         ),
@@ -176,13 +187,22 @@ class NotificationService {
 
   /// معالجة زر في إشعار، في المقدمة أو الخلفية:
   /// - غفوة: يجدول تذكيرًا واحدًا بعد مدة الغفوة المختارة.
-  /// - إغلاق: يلغي المنبهات المتبقية لنفس الصلاة في نفس اليوم فقط
+  /// - إيقاف: يلغي المنبهات المتبقية لنفس الصلاة في نفس اليوم فقط
   ///   (منبهات الغد لنفس الصلاة تبقى مجدولة، والصلاة نفسها لا تُلغى).
+  /// - استمرار: لا يفعل شيئًا عمدًا — الإشعار نفسه يُغلَق بضغط
+  ///   الزر، والمنبه الذي رنّ انتهى، وباقي منبهات نفس الصلاة في
+  ///   نفس اليوم تبقى مجدولة وتكمل في مواعيدها، من غير إعادة رنين.
   static Future<void> handleAction(
     NotificationResponse response,
     FlutterLocalNotificationsPlugin plugin,
   ) async {
     final payload = response.payload ?? '';
+    if (response.actionId == actionContinue) {
+      // استمرار: إلغاء المنبه الذي يرنّ فقط — لا غفوة ولا إلغاء
+      // للباقي. لا حاجة لأي عمل: السجل يُترك كما هو فتبقى باقي
+      // المنبهات مجدولة.
+      return;
+    }
     if (response.actionId == actionDismiss) {
       await cancelRemainingWith(plugin, payload);
       return;

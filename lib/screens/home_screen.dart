@@ -88,7 +88,7 @@ class _HomeScreenState extends State<HomeScreen>
     _load().then((_) => _checkPermissionOnFirstLaunch());
     // شاشة رنين داخل التطبيق: عندما يرنّ منبه والتطبيق مفتوح،
     // iOS لا يعرض شاشة القفل الكاملة (بانر فقط)، فنعرض نحن شاشة
-    // رنين بزرّي إيقاف وغفوة.
+    // رنين بثلاثة أزرار: إيقاف وغفوة واستمرار.
     _alarmUpdatesSub = _engine.alarmUpdates.listen(
       _onAlarmUpdates,
       onError: (_) {},
@@ -168,7 +168,7 @@ class _HomeScreenState extends State<HomeScreen>
                 backgroundColor: Colors.red,
                 foregroundColor: Colors.white,
               ),
-              child: const Text('Stop'),
+              child: const Text('إيقاف'),
             ),
             ElevatedButton(
               onPressed: () async {
@@ -179,7 +179,18 @@ class _HomeScreenState extends State<HomeScreen>
                 backgroundColor: _green,
                 foregroundColor: Colors.white,
               ),
-              child: const Text('Snooze'),
+              child: const Text('غفوة'),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                await _engine.continueRingingAlarm(alarmId);
+                _dismissRingingDialog();
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.grey[600],
+                foregroundColor: Colors.white,
+              ),
+              child: const Text('استمرار'),
             ),
           ],
         ),

@@ -2,7 +2,7 @@ import 'package:alarm_kit/alarm_kit.dart';
 import 'package:alarm_kit/src/messages.g.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_local_notifications/src/platform_flutter_local_notifications.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:prayer_alarm/models/prayer.dart';
 import 'package:prayer_alarm/services/alarm_engine.dart';
@@ -55,6 +55,15 @@ class FakeAlarmKitHostApi extends AlarmKitHostApi {
   @override
   Future<void> cancel(String id) async {
     cancelled.add(id);
+  }
+
+  /// المنبهات الموقوفة عبر stop (زر "استمرار" أو "إيقاف" في شاشة
+  /// الرنين داخل التطبيق) — تختلف عن الملغاة (cancel).
+  final List<String> stopped = [];
+
+  @override
+  Future<void> stop(String id) async {
+    stopped.add(id);
   }
 
   @override
@@ -525,6 +534,85 @@ void main() {
       fakeApi.authState = AuthorizationMessage.notDetermined;
       status = await engine.checkPermissionStatus();
       expect(status.status, AlarmPermissionStatus.notDetermined);
+    });
+  });
+
+  group('Three ringing buttons (v1.0.7)', () {
+    test('scheduled alarms show Arabic stop/snooze labels', () async {
+      final now = DateTime.now();
+      settings.enabled[Prayer.dhuhr] = true;
+      settings.counts[Prayer.dhuhr] = 1;
+      await engine.scheduleAlarms(
+        [dayAt(now, dhuhrOffsetHours: 2)],
+        settings,
+      );
+      expect(fakeApi.scheduled.length, 1);
+      final alert = fakeApi.scheduled.single.presentation.alert;
+      expect(alert.stopButton.text, 'إيقاف');
+      expect(alert.secondaryButton?.text, 'غفوة');
+    });
+
+    test('continue stops only the ringing alarm and keeps the rest',
+        () async {
+      final now = DateTime.now();
+      settings.enabled[Prayer.dhuhr] = true;
+      settings.counts[Prayer.dhuhr] = 2;
+      await engine.scheduleAlarms(
+        [dayAt(now, dhuhrOffsetHours: 2)],
+        settings,
+      );
+      expect(fakeApi.scheduled.length, 2);
+      final ringingId = fakeApi.scheduled.first.id;
+      await engine.continueRingingAlarm(ringingId);
+      expect(fakeApi.stopped, [ringingId]);
+      expect(fakeApi.cancelled, isEmpty);
+      // السجل كما هو: باقي المنبهات تبقى مجدولة.
+      final registry = await notifications.readRegistry();
+      expect(registry.length, 2);
+    });
+
+    test('notification Continue action leaves the registry untouched',
+        () async {
+      final now = DateTime.now();
+      final todayKey = _dateKey(now);
+      final records = [
+        ScheduledAlarmRecord(
+          id: engine.alarmIdFor(
+            'dhuhr',
+            todayKey,
+            now.add(const Duration(hours: 2)),
+          ),
+          prayerKey: 'dhuhr',
+          date: todayKey,
+          alarmTime: now.add(const Duration(hours: 2)),
+        ),
+        ScheduledAlarmRecord(
+          id: engine.alarmIdFor(
+            'dhuhr',
+            todayKey,
+            now.add(const Duration(hours: 2, minutes: 1)),
+          ),
+          prayerKey: 'dhuhr',
+          date: todayKey,
+          alarmTime: now.add(const Duration(hours: 2, minutes: 1)),
+        ),
+      ];
+      await notifications.writeRegistry(records);
+      await notifications.handleForegroundAction(
+        NotificationResponse(
+          notificationResponseType:
+              NotificationResponseType.selectedNotificationAction,
+          id: 1,
+          actionId: NotificationService.actionContinue,
+          payload: 'alarm|dhuhr|5|$todayKey',
+        ),
+      );
+      final registry = await notifications.readRegistry();
+      expect(registry.length, 2);
+      expect(
+        registry.map((r) => r.id).toSet(),
+        records.map((r) => r.id).toSet(),
+      );
     });
   });
 }
